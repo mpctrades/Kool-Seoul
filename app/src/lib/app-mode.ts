@@ -1,0 +1,137 @@
+/**
+ * "App mode" for the website: the page can tell it is inside the app by
+ *  - the browser name (user agent) ending in APP_USER_AGENT,
+ *  - window.KS_APP === true and the `ks-app` class on <html>.
+ * The theme can use these later to hide its own header, footer or "download our app" banner.
+ */
+export const APP_USER_AGENT = 'KoolSeoulApp/1.0';
+
+// Selectors hidden in the app. Prefixed with html.ks-app so they beat the theme's
+// `.show-mobile{display:block!important}` (equal specificity would let the theme win).
+const HIDDEN_IN_APP: string[] = [
+  // The theme's fixed bottom bar (Home / Account / Wishlist / Cart): the app's own tabs replace it.
+  'mobile-bottom-sticky',
+  '.hdr-mobile-bottom',
+  // Voice search: the app has no microphone access. The script below already makes the site leave the button
+  // out; this hides it if the site's script ran first (the button is the first of two, then a separator).
+  '.ks-sp-acts .ks-sp-b:first-child:not(:last-child)',
+  '.ks-sp-acts .ks-sp-sep',
+];
+
+const APP_MODE_CSS = HIDDEN_IN_APP.length
+  ? HIDDEN_IN_APP.map((s) => `html.ks-app ${s}`).join(',') + '{display:none!important}'
+  : '';
+
+// Safe to run many times: Android may inject it before <head> exists.
+export const APP_MODE_SCRIPT = `
+(function () {
+  window.KS_APP = true;
+  document.documentElement.classList.add('ks-app');
+  var css = ${JSON.stringify(APP_MODE_CSS)};
+  function addStyle() {
+    if (!css || document.getElementById('ks-app-style') || !document.head) return;
+    var s = document.createElement('style');
+    s.id = 'ks-app-style';
+    s.textContent = css;
+    document.head.appendChild(s);
+  }
+  addStyle();
+  // No speech recognition in the app (no microphone access): the site then shows no voice-search button
+  // instead of one that only says "Microphone blocked".
+  ['SpeechRecognition', 'webkitSpeechRecognition'].forEach(function (k) {
+    if (!window[k]) return;
+    try { delete window[k]; } catch (e) {}
+    if (window[k]) try { Object.defineProperty(window, k, { value: undefined, configurable: true }); } catch (e) {}
+  });
+  if (window.__ksAppMode) return;
+  window.__ksAppMode = true;
+  document.addEventListener('DOMContentLoaded', addStyle);
+  window.addEventListener('load', addStyle);
+  function post(msg) {
+    window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(msg));
+  }
+  // Android Back: close the page's open pop-up (search by photo, wishlist sign-in…) instead of leaving the page.
+  // Answers {type:'back', handled} so the app knows whether to go back itself.
+  window.__ksBack = function (token) {
+    // On screen and on top (side drawers wait off-screen, already "open" in the page).
+    function shown(e) {
+      var r = e.getBoundingClientRect(), s = getComputedStyle(e);
+      if (!(r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0')) return false;
+      var x1 = Math.max(r.left, 0), x2 = Math.min(r.right, innerWidth), y1 = Math.max(r.top, 0), y2 = Math.min(r.bottom, innerHeight);
+      if (x2 - x1 < 20 || y2 - y1 < 20) return false;
+      var top = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2);
+      return !!top && (e === top || e.contains(top));
+    }
+    var list = document.querySelectorAll('[aria-modal="true"], dialog[open]'), open = null;
+    for (var i = list.length - 1; i >= 0 && !open; i--) {
+      var d = list[i];
+      // Cookie banners stay: closing one could count as an answer.
+      if (!d.__ksBackTried && d.getAttribute('aria-hidden') !== 'true' && shown(d) && !/cookie|consent|pandectes/i.test((d.id || '') + ' ' + (d.getAttribute('class') || ''))) open = d;
+    }
+    if (open) {
+      // Tried once: if it is still open next time, Back goes back a page instead (never stuck).
+      open.__ksBackTried = true;
+      var x = open.querySelector('.ks-sp-x, [data-gx], [data-close], [aria-label="Close"], [aria-label="close"], [aria-label="閉じる"], [data-dismiss], .close');
+      if (x) x.click();
+      else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    }
+    post({ type: 'back', token: token, handled: !!open });
+  };
+  // Store pages: tell the app whether the customer is signed in (the Account tab uses it).
+  function reportCustomer() {
+    if (!window.__st) return;
+    var page = window.ShopifyAnalytics && window.ShopifyAnalytics.meta && window.ShopifyAnalytics.meta.page;
+    post({ type: 'customer', signedIn: !!(window.__st.cid || (page && page.customerId)) });
+  }
+  // Store pages: tell the app what is in the cart (for the cart reminder notification), after each load
+  // and each cart change the page makes (add, change, update, clear).
+  var cartTimer = 0;
+  function reportCart() {
+    if (!window.__st || !window.fetch) return;
+    clearTimeout(cartTimer);
+    cartTimer = setTimeout(function () {
+      fetch('/cart.js', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (c) {
+          var sig = (c.token || '') + '|' + (c.items || []).map(function (i) { return i.key + 'x' + i.quantity; }).join(',');
+          post({ type: 'cart', count: c.item_count || 0, sig: sig });
+        })
+        .catch(function () {});
+    }, 400);
+  }
+  function isCartChange(url) {
+    return /\\/cart\\/(add|change|update|clear)(\\.js)?(\\?|$)/.test(String(url || ''));
+  }
+  if (window.fetch) {
+    var origFetch = window.fetch;
+    window.fetch = function (input) {
+      var p = origFetch.apply(this, arguments);
+      if (isCartChange(input && input.url ? input.url : input)) p.then(reportCart, reportCart);
+      return p;
+    };
+  }
+  var origOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (method, url) {
+    if (isCartChange(url)) this.addEventListener('loadend', reportCart);
+    return origOpen.apply(this, arguments);
+  };
+  // This script can arrive after the page's "load" event on Android.
+  if (document.readyState === 'complete') { reportCustomer(); reportCart(); }
+  else window.addEventListener('load', function () { reportCustomer(); reportCart(); });
+  // Sign-in page: "Continue with Google" cannot work inside an app (Google refuses app WebViews).
+  // Hide it; "Continue with Shop" and the email code still work.
+  // (Backslashes doubled: this script is a template string, which drops single ones.)
+  if (/^account\\./.test(location.hostname) && /\\/authentication(\\/|$)/.test(location.pathname)) {
+    var hideGoogle = function () {
+      var els = document.querySelectorAll('button, a, [role="button"]');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (el.style.display !== 'none' && /google/i.test(el.textContent || el.getAttribute('aria-label') || '')) el.style.display = 'none';
+      }
+    };
+    hideGoogle();
+    new MutationObserver(hideGoogle).observe(document.documentElement, { childList: true, subtree: true });
+  }
+})();
+true;
+`;

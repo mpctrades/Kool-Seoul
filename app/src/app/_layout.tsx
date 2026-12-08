@@ -1,0 +1,48 @@
+import * as Notifications from 'expo-notifications';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+
+import { Brand } from '@/constants/brand';
+import { openFromNotification, startNotifications } from '@/lib/notifications';
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  useEffect(() => {
+    // The first page draws behind it; a short splash is enough.
+    const timer = setTimeout(() => SplashScreen.hideAsync(), 600);
+    // Notifications (and their permission prompt) once the first page is showing.
+    const notifTimer = setTimeout(startNotifications, 2500);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(notifTimer);
+    };
+  }, []);
+
+  // A notification was tapped: open its page. Checked at launch too (the tap may have started the app).
+  useEffect(() => {
+    function open(response: Notifications.NotificationResponse | null) {
+      if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+      const url = response.notification.request.content.data?.url;
+      Notifications.clearLastNotificationResponse();
+      // Let the tabs mount first when the tap started the app.
+      setTimeout(() => openFromNotification(typeof url === 'string' ? url : undefined), 300);
+    }
+    open(Notifications.getLastNotificationResponse());
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
+    return () => subscription.remove();
+  }, []);
+
+  // The website is light-only, so the app stays light.
+  return (
+    <ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: Brand.pink, background: Brand.white } }}>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="web" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+      </Stack>
+    </ThemeProvider>
+  );
+}

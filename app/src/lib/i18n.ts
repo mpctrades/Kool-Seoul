@@ -1,0 +1,77 @@
+import { getLocales } from 'expo-localization';
+
+/** The site's languages: English at /, Japanese at /ja. The phone's language picks one. */
+export type Language = 'en' | 'ja';
+
+export const language: Language = getLocales()[0]?.languageCode === 'ja' ? 'ja' : 'en';
+
+const strings = {
+  en: {
+    'tabs.home': 'Home',
+    'tabs.shop': 'Shop',
+    'tabs.wishlist': 'Wishlist',
+    'tabs.cart': 'Cart',
+    'tabs.account': 'Account',
+    'offline.title': 'No connection',
+    'offline.text': 'Check your internet connection. The page will come back by itself.',
+    'offline.retry': 'Try again',
+    'login.googleTitle': 'Google sign-in',
+    'login.googleText': 'Google does not allow signing in inside apps. Please sign in with your email instead.',
+    'common.ok': 'OK',
+    'common.back': 'Back',
+    'notif.channel': 'Cart reminders',
+    'notif.cartTitle': 'Your cart is waiting 🛍️',
+    'notif.cartBody1': 'You left 1 item in your Kool Seoul cart. Tap to finish your order.',
+    'notif.cartBodyN': 'You left {n} items in your Kool Seoul cart. Tap to finish your order.',
+    'shop.seeAll': 'See all',
+    'shop.categories': 'Categories',
+    'shop.kpop': 'K-pop & Characters',
+    'shop.concerns': 'Skin concerns',
+    'shop.brands': 'Popular brands',
+    'shop.more': 'More',
+    'shop.allProducts': 'All products',
+    'shop.allBrands': 'All brands',
+    'shop.skinAnalysis': 'Find your K-skin routine',
+    'shop.track': 'Track my order',
+    'shop.faq': 'FAQ',
+    'shop.contact': 'Contact us',
+    'shop.search': 'Search',
+  },
+  ja: {
+    'tabs.home': 'ホーム',
+    'tabs.shop': 'ショップ',
+    'tabs.wishlist': 'お気に入り',
+    'tabs.cart': 'カート',
+    'tabs.account': 'アカウント',
+    'offline.title': '接続がありません',
+    'offline.text': 'インターネット接続を確認してください。接続が戻るとページが自動で再読み込みされます。',
+    'offline.retry': '再試行',
+    'login.googleTitle': 'Googleでログイン',
+    'login.googleText': 'Googleはアプリ内でのログインを許可していません。メールアドレスでログインしてください。',
+    'common.ok': 'OK',
+    'common.back': '戻る',
+    'notif.channel': 'カートのお知らせ',
+    'notif.cartTitle': 'カートに商品が残っています 🛍️',
+    'notif.cartBody1': 'Kool Seoul のカートに商品が1点残っています。タップしてご注文を完了しましょう。',
+    'notif.cartBodyN': 'Kool Seoul のカートに商品が{n}点残っています。タップしてご注文を完了しましょう。',
+    'shop.seeAll': 'すべて見る',
+    'shop.categories': 'カテゴリー',
+    'shop.kpop': 'K-POP・キャラクター',
+    'shop.concerns': '肌悩み',
+    'shop.brands': '人気ブランド',
+    'shop.more': 'その他',
+    'shop.allProducts': 'すべての商品',
+    'shop.allBrands': 'すべてのブランド',
+    'shop.skinAnalysis': 'あなたに合うKスキンケアを探す',
+    'shop.track': '注文を追跡',
+    'shop.faq': 'よくある質問',
+    'shop.contact': 'お問い合わせ',
+    'shop.search': '検索',
+  },
+} as const;
+
+export type StringKey = keyof (typeof strings)['en'];
+
+export function t(key: StringKey): string {
+  return strings[language][key] ?? strings.en[key];
+}

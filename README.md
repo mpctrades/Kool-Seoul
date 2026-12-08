@@ -1,0 +1,48 @@
+# Kool Seoul app (WebView preview)
+
+Android/iOS app that shows https://koolseoul.com, built the same way as the Ma Petite Corée app
+(Expo SDK 57, Expo Router, `react-native-webview`). Code is in `app/`.
+
+## What it does now
+
+- Bottom tabs: **Home** (`/`), **Shop** (native category/brand menu), **Wishlist** (`/pages/wishlist`),
+  **Cart** (`/cart`), **Account** (`/pages/my-account`). Tapping a tab again goes back to its first page.
+- Japanese phones open the `/ja` pages, others English. App labels are in English and Japanese.
+- Android Back first closes the website's open pop-up (search by photo, wishlist sign-in…), then goes back in the
+  website. Pages opened from the Shop menu: the header arrow also goes back in the website first.
+- Offline screen, automatic reload when the connection returns, pull to refresh (Android: only at the top of a page).
+- Voice search is turned off in the app (no microphone access): the site then leaves out its microphone button.
+  "Take a photo" opens the camera app (`plugins/with-camera-query.js`: Android 11+ needs it listed in the manifest).
+- Links: koolseoul.com and Shopify checkout/sign-in stay in the app; Instagram/TikTok/Facebook/… open their
+  apps; `mailto:`/`tel:`/payment-app links open outside; other sites open in an in-app browser tab.
+  Google sign-in is blocked by Google inside WebViews, so the app explains it and stays on the page.
+- The site can tell it is in the app: user agent ends with `KoolSeoulApp/1.0`, `window.KS_APP === true`,
+  `<html class="ks-app">`. The site's own bottom bar is hidden in the app (`HIDDEN_IN_APP` in `app/src/lib/app-mode.ts`).
+- Account tab: if it still shows a sign-in page from before you signed in on another tab, it reloads your account.
+  "Continue with Google" is hidden on the sign-in page in the app (Google blocks it in apps).
+- First page of each screen gets `utm_source=app&utm_medium=android` (`ios` on iPhone).
+
+## Preview on a phone
+
+```bash
+cd app
+npx tsc --noEmit && npx expo lint && npm run check:scripts   # check:scripts = the scripts injected into the website
+npx eas-cli@latest build -p android --profile preview   # APK, install from the link/QR on expo.dev
+```
+
+EAS project: https://expo.dev/accounts/mpctrades/projects/kool-seoul (package `com.koolseoul.app`).
+
+## Notifications
+
+- **Cart reminder** (works now, no account needed): when the cart has items, the app sets a reminder for 24 hours later (1 minute in preview test builds, 30 seconds in development). Changing the cart restarts the 24 hours; an empty cart or a finished order cancels it. It pops up on the screen; tapping it opens the Cart tab. Code: `app/src/lib/notifications.ts`, the cart report in `app/src/lib/app-mode.ts`.
+- **Shop announcements (OneSignal)**: the code is ready but off until set up:
+  1. Create a Firebase project, add an Android app with package `com.koolseoul.app`, download `google-services.json` into `app/`.
+  2. Create a OneSignal app, connect it to that Firebase project (FCM v1 service account file), and copy its App ID into `app/app.json` → `expo.extra.oneSignalAppId`.
+  3. Make a new build. `app/app.config.js` then adds OneSignal automatically.
+  To send: OneSignal dashboard → Messages → New Push. Put a koolseoul.com link in "Launch URL" to open that page inside the app. For a pop-up on the screen, use an Android channel with "Urgent" importance (Settings → Android Notification Categories).
+
+## Before Play Store (see ../android-app/store/new-website-app-checklist.md)
+
+- Confirm the **package name** with the owner (it can never change after the first Play upload).
+- Decide what the app adds beyond the website (push notifications, etc.) — Play may refuse a pure WebView app.
+- Optionally hide the site's header/footer in the app and rely on the native tabs.

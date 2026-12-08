@@ -1,0 +1,136 @@
+/**
+ * Notifications:
+ *  - Cart reminder (on the phone, no server): 24 h after the cart last changed, if it still has items.
+ *  - Shop announcements (OneSignal): only when a OneSignal App ID is set (extra.oneSignalAppId, see app.config.js).
+ * Both show as a pop-up on the screen; tapping one opens the right page in the app.
+ */
+import Constants from 'expo-constants';
+import { File, Paths } from 'expo-file-system';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
+import { Platform } from 'react-native';
+import type { NotificationClickEvent } from 'react-native-onesignal';
+
+import { Brand } from '@/constants/brand';
+import { t } from '@/lib/i18n';
+import { isSiteUrl } from '@/lib/site';
+
+const CHANNEL = 'cart';
+const CART_REMINDER = 'cart-reminder';
+// 24 h in the store app. Test builds set a short delay (eas.json → preview → env) so it can be seen quickly.
+const CART_DELAY_SECONDS = Number(process.env.EXPO_PUBLIC_CART_REMINDER_SECONDS) || (__DEV__ ? 30 : 24 * 60 * 60);
+
+// The cart the last reminder was for: one reminder per cart, not a new one at every visit after it has shown.
+const remindedFile = new File(Paths.document, 'cart-reminded.txt');
+function remindedCart(): string {
+  try {
+    return remindedFile.exists ? remindedFile.textSync() : '';
+  } catch {
+    return '';
+  }
+}
+function setRemindedCart(signature: string) {
+  try {
+    if (signature) remindedFile.write(signature);
+    else if (remindedFile.exists) remindedFile.delete();
+  } catch {}
+}
+
+const oneSignalAppId: string | undefined = Constants.expoConfig?.extra?.oneSignalAppId || undefined;
+
+// Shown even while the app is open.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+/** Open a link from a notification inside the app: Cart and Home are tabs, other store pages open on their own screen. */
+export function openFromNotification(url: string | undefined) {
+  if (!url) return;
+  let path = url;
+  if (/^https?:/i.test(url)) {
+    if (!isSiteUrl(url)) return;
+    const u = new URL(url);
+    path = u.pathname + u.search;
+  }
+  if (!path.startsWith('/') || path.startsWith('//')) return;
+  const bare = path.replace(/^\/ja(?=\/|$|\?)/, '').split('?')[0].replace(/\/$/, '') || '/';
+  if (bare === '/cart' || bare === '/') {
+    // A page opened from the Shop menu sits on top of the tabs: close it so the tab shows.
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate(bare === '/cart' ? '/cart' : '/');
+  } else router.push({ pathname: '/web', params: { path } });
+}
+
+let started = false;
+
+/** Once at launch: the pop-up channel, OneSignal, and the permission prompt (Android 13+ / iOS ask once). */
+export async function startNotifications() {
+  if (started) return;
+  started = true;
+  if (Platform.OS === 'android') {
+    // HIGH importance = the notification drops down over the screen, not only in the list.
+    await Notifications.setNotificationChannelAsync(CHANNEL, {
+      name: t('notif.channel'),
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: Brand.pink,
+    });
+  }
+  if (oneSignalAppId) {
+    try {
+      const { OneSignal } = await import('react-native-onesignal');
+      OneSignal.initialize(oneSignalAppId);
+      OneSignal.Notifications.addEventListener('click', (event: NotificationClickEvent) => {
+        const n = event.notification;
+        const data = (n.additionalData ?? {}) as { url?: string };
+        openFromNotification(data.url || n.launchURL);
+      });
+    } catch {
+      // OneSignal missing from this build: announcements off, cart reminders still work.
+    }
+  }
+  const current = await Notifications.getPermissionsAsync();
+  if (!current.granted && current.canAskAgain) await Notifications.requestPermissionsAsync();
+}
+
+/** The site reports the cart (item count + a signature of its contents) after each page load and cart change. */
+export async function noteCart(count: number, signature: string) {
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const existing = scheduled.find((n) => n.identifier === CART_REMINDER);
+    if (count <= 0) {
+      if (existing) await Notifications.cancelScheduledNotificationAsync(CART_REMINDER);
+      // A reminder already shown no longer fits an empty cart: take it off the phone's list too.
+      await Notifications.dismissNotificationAsync(CART_REMINDER);
+      setRemindedCart('');
+      return;
+    }
+    // Same cart as the reminder already waiting (keep its time), or already reminded once.
+    if (remindedCart() === signature) return;
+    // The cart changed: the reminder shown for the old cart goes, a new one is set below.
+    await Notifications.dismissNotificationAsync(CART_REMINDER);
+    const permission = await Notifications.getPermissionsAsync();
+    if (!permission.granted) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier: CART_REMINDER,
+      content: {
+        title: t('notif.cartTitle'),
+        body: count === 1 ? t('notif.cartBody1') : t('notif.cartBodyN').replace('{n}', String(count)),
+        data: { url: '/cart', sig: signature },
+        color: Brand.pink,
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: CART_DELAY_SECONDS,
+        channelId: CHANNEL,
+      },
+    });
+    setRemindedCart(signature);
+  } catch {
+    // Never let a reminder problem affect shopping.
+  }
+}
