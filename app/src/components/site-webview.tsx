@@ -6,10 +6,12 @@ import { WebView, type WebViewNavigation } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
 import { OfflineScreen } from '@/components/offline-screen';
+import { PageSkeleton, skeletonKindFor, type SkeletonKind } from '@/components/page-skeleton';
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
 import { noteSignedIn } from '@/lib/account';
 import { APP_MODE_SCRIPT, APP_USER_AGENT } from '@/lib/app-mode';
+import { noteCartState } from '@/lib/cart';
 import { t } from '@/lib/i18n';
 import { noteCart } from '@/lib/notifications';
 import { isSiteHost, isSiteUrl, pageKey, siteUrl, withAppUtm } from '@/lib/site';
@@ -19,6 +21,10 @@ const EXTERNAL_HOSTS = /(^|\.)(instagram|facebook|tiktok|youtube|whatsapp|twitte
 
 // Shopify's own pages around the shop: customer account sign-in, checkout, Shop Pay.
 const SHOPIFY_HOSTS = /(^|\.)(shopify\.com|shop\.app|shopifycdn\.com)$/;
+
+// Loading placeholder on page changes: only for pages slower than this, and never longer than the max.
+const SKELETON_DELAY_MS = 300;
+const SKELETON_MAX_MS = 6000;
 
 // Google refuses sign-in inside an app's WebView ("This browser or app may not be secure").
 const GOOGLE_SIGN_IN_HOST = 'accounts.google.com';
@@ -98,8 +104,20 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
   const [refreshing, setRefreshing] = useState(false);
   const [source, setSource] = useState(() => ({ uri: withAppUtm(siteUrl(path)) }));
   const [webviewKey, setWebviewKey] = useState(0);
-  const [failed, setFailed] = useState(false);
+  // Why the page is not showing: it could not load at all ('load'), or the shop's server answered with an error ('server').
+  const [failed, setFailed] = useState<false | 'load' | 'server'>(false);
   const [progress, setProgress] = useState(0);
+  // Placeholder in the shape of the coming page: until the first page shows, then on slow page changes
+  // (only after SKELETON_DELAY_MS, so fast pages never flash it).
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+  const [navSkeleton, setNavSkeleton] = useState<SkeletonKind | null>(null);
+  const skeletonTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hideSkeleton = useCallback(() => {
+    clearTimeout(skeletonTimer.current);
+    setNavSkeleton(null);
+    setFirstLoadDone(true);
+  }, []);
+  useEffect(() => () => clearTimeout(skeletonTimer.current), []);
   const currentUrl = useRef(source.uri);
   const googleNoticeAt = useRef(0);
   // Inside a checkout (and the payment pages it opens), every site stays in the page.
@@ -208,8 +226,9 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
   }, [online, reload]);
 
   // Online but the page still failed (Wi-Fi up, internet not yet): try again every 5 s.
+  // (Not after a server error: the shopper taps "Try again", the screen does not flicker every 5 s.)
   useEffect(() => {
-    if (!failed || !online) return;
+    if (failed !== 'load' || !online) return;
     const timer = setTimeout(reload, 5000);
     return () => clearTimeout(timer);
   }, [failed, online, reload]);
@@ -298,6 +317,12 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
         domStorageEnabled
         pullToRefreshEnabled
         setSupportMultipleWindows={false}
+        // Every address goes through onShouldStartLoadWithRequest. With the default (http/https only) the
+        // library opens other schemes itself, which cannot open Android intent: links (bank / PayPal app
+        // switch during checkout): they failed silently.
+        originWhitelist={['*']}
+        // Product videos play in the page, not full screen (iOS).
+        allowsInlineMediaPlayback
         allowsBackForwardNavigationGestures
         // Android pull to refresh (the WebView's own one is iOS-only): allowed only while the page is at its top.
         nestedScrollEnabled
@@ -312,15 +337,29 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
               }
             : undefined
         }
-        onLoadStart={() => {
+        onLoadStart={({ nativeEvent }) => {
+          // Slow page change on the shop: its placeholder, after a short delay. Never stays more than a few seconds.
+          if (firstLoadDone && isSiteUrl(nativeEvent.url)) {
+            const kind = skeletonKindFor(nativeEvent.url);
+            clearTimeout(skeletonTimer.current);
+            skeletonTimer.current = setTimeout(() => {
+              setNavSkeleton(kind);
+              skeletonTimer.current = setTimeout(() => setNavSkeleton(null), SKELETON_MAX_MS);
+            }, SKELETON_DELAY_MS);
+          }
           // A new page starts at its top. (Only when it changes: the first load starts before the screen is mounted.)
           if (atTopRef.current) return;
           atTopRef.current = true;
           setAtTop(true);
         }}
-        onLoadEnd={() => setRefreshing(false)}
+        onLoadEnd={() => {
+          setRefreshing(false);
+          hideSkeleton();
+        }}
         onLoadProgress={(e) => {
           setProgress(e.nativeEvent.progress);
+          // The page is mostly painted: show it (the last images may still be coming).
+          if (e.nativeEvent.progress >= 0.8) hideSkeleton();
           // Android may run the "before content" script too early: re-apply (idempotent).
           webviewRef.current?.injectJavaScript(APP_MODE_SCRIPT);
         }}
@@ -332,7 +371,10 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
           try {
             const msg = JSON.parse(e.nativeEvent.data);
             if (msg?.type === 'customer' && typeof msg.signedIn === 'boolean') noteSignedIn(msg.signedIn);
-            if (msg?.type === 'cart' && typeof msg.count === 'number' && typeof msg.sig === 'string') noteCart(msg.count, msg.sig);
+            if (msg?.type === 'cart' && typeof msg.count === 'number' && typeof msg.sig === 'string') {
+              noteCartState(msg.count, msg.sig);
+              noteCart(msg.count, msg.sig);
+            }
             // The page's answer to Back: it closed a pop-up, or the app goes back itself.
             if (msg?.type === 'back' && msg.token === backToken.current) {
               backToken.current = 0;
@@ -343,9 +385,15 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
             // not one of ours
           }
         }}
-        onError={() => setFailed(true)}
+        onError={() => setFailed('load')}
+        // The shop's server failed (reported for the page itself only, never for its images or trackers).
+        onHttpError={({ nativeEvent }) => {
+          if (nativeEvent.statusCode >= 500) setFailed('server');
+        }}
         // Android killed the page's renderer (low memory): the WebView would stay blank.
         onRenderProcessGone={remount}
+        // Same on iOS (the page's process was stopped in the background).
+        onContentProcessDidTerminate={remount}
       />
   );
 
@@ -372,8 +420,13 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
       ) : (
         webview
       )}
+      {(!firstLoadDone || navSkeleton) && !failed && online && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <PageSkeleton kind={firstLoadDone && navSkeleton ? navSkeleton : skeletonKindFor(source.uri)} />
+        </View>
+      )}
       {progress < 1 && <View style={[styles.progress, { width: `${Math.max(progress, 0.05) * 100}%` }]} />}
-      {(failed || !online) && <OfflineScreen onRetry={reload} />}
+      {(failed || !online) && <OfflineScreen kind={online && failed === 'server' ? 'error' : 'offline'} onRetry={reload} />}
     </View>
   );
 });
