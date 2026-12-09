@@ -1,5 +1,5 @@
 import { WebTab } from '@/components/web-tab';
 
 export default function WishlistTab() {
-  return <WebTab path="/pages/wishlist" backToPathFirst />;
+  return <WebTab path="/pages/wishlist" backToPathFirst refreshOnFocus="always" />;
 }

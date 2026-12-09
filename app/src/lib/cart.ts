@@ -1,17 +1,22 @@
 import { useSyncExternalStore } from 'react';
 
+import { noteCart } from '@/lib/notifications';
+
 /**
  * The cart as last reported by a store page in any tab (item count + a signature of its contents).
  * Only kept while the app runs: the website's cart cookie is the source of truth.
  *  - count: the Cart tab's badge.
  *  - version: goes up each time the contents change, so the Cart tab reloads only when needed.
+ *  - the cart reminder notification (lib/notifications.ts).
  */
 let count = 0;
 let signature: string | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
 
-export function noteCartState(newCount: number, newSignature: string) {
+/** A store page reported the cart (after each load and each cart change). */
+export function noteCartReport(newCount: number, newSignature: string) {
+  noteCart(newCount, newSignature);
   if (newSignature === signature && newCount === count) return;
   // The first report only tells what the cart already was: not a change.
   if (signature !== null) version += 1;

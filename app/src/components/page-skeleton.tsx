@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, StyleSheet, useWindowDimensions, View, typ
 
 import { Brand } from '@/constants/brand';
 import { t } from '@/lib/i18n';
+import { withoutLanguage } from '@/lib/site';
 
 /** Which page is loading: its placeholder has the same shape (as in the Ma Petite Corée app). */
 export type SkeletonKind = 'home' | 'grid' | 'product' | 'cart' | 'page';
@@ -10,7 +11,7 @@ export type SkeletonKind = 'home' | 'grid' | 'product' | 'cart' | 'page';
 /** The page kind from a site path or URL ("/ja/products/x", "/collections/y", "/cart"…). */
 export function skeletonKindFor(pathOrUrl: string): SkeletonKind {
   const path = pathOrUrl.replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0] || '/';
-  const bare = path.replace(/^\/ja(?=\/|$)/, '').replace(/\/$/, '') || '/';
+  const bare = withoutLanguage(path).replace(/\/$/, '') || '/';
   if (bare === '/') return 'home';
   if (/^(\/collections\/[^/]+)?\/products\//.test(bare)) return 'product';
   if (bare === '/cart') return 'cart';

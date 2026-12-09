@@ -80,6 +80,8 @@ const strings = {
 
 export type StringKey = keyof (typeof strings)['en'];
 
-export function t(key: StringKey): string {
-  return strings[language][key] ?? strings.en[key];
+/** The text in the phone's language; `{n}`-style placeholders are filled from `vars`. */
+export function t(key: StringKey, vars?: Record<string, string | number>): string {
+  const text: string = strings[language][key] ?? strings.en[key];
+  return vars ? text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : text;
 }

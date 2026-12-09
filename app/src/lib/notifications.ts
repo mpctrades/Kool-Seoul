@@ -13,7 +13,8 @@ import type { NotificationClickEvent } from 'react-native-onesignal';
 
 import { Brand } from '@/constants/brand';
 import { t } from '@/lib/i18n';
-import { isSiteUrl } from '@/lib/site';
+import { openSitePage } from '@/lib/navigation';
+import { isSiteUrl, isWebUrl, withoutLanguage } from '@/lib/site';
 
 const CHANNEL = 'cart';
 const CART_REMINDER = 'cart-reminder';
@@ -52,18 +53,18 @@ Notifications.setNotificationHandler({
 export function openFromNotification(url: string | undefined) {
   if (!url) return;
   let path = url;
-  if (/^https?:/i.test(url)) {
+  if (isWebUrl(url)) {
     if (!isSiteUrl(url)) return;
     const u = new URL(url);
     path = u.pathname + u.search;
   }
   if (!path.startsWith('/') || path.startsWith('//')) return;
-  const bare = path.replace(/^\/ja(?=\/|$|\?)/, '').split('?')[0].replace(/\/$/, '') || '/';
+  const bare = withoutLanguage(path).split('?')[0].replace(/\/$/, '') || '/';
   if (bare === '/cart' || bare === '/') {
     // A page opened from the Shop menu sits on top of the tabs: close it so the tab shows.
     if (router.canDismiss()) router.dismissAll();
     router.navigate(bare === '/cart' ? '/cart' : '/');
-  } else router.push({ pathname: '/web', params: { path } });
+  } else openSitePage(path);
 }
 
 let started = false;
@@ -119,7 +120,7 @@ export async function noteCart(count: number, signature: string) {
       identifier: CART_REMINDER,
       content: {
         title: t('notif.cartTitle'),
-        body: count === 1 ? t('notif.cartBody1') : t('notif.cartBodyN').replace('{n}', String(count)),
+        body: count === 1 ? t('notif.cartBody1') : t('notif.cartBodyN', { n: count }),
         data: { url: '/cart', sig: signature },
         color: Brand.pink,
       },
