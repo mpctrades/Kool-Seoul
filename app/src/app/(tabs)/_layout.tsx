@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { Text, type ColorValue } from 'react-native';
 
 import { Brand } from '@/constants/brand';
+import { useCartCount } from '@/lib/cart';
 import { t } from '@/lib/i18n';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -24,6 +25,7 @@ function TabLabel({ color, children }: { color: ColorValue; children: string }) 
 }
 
 export default function TabsLayout() {
+  const cartCount = useCartCount();
   return (
     <Tabs
       screenOptions={{
@@ -31,12 +33,22 @@ export default function TabsLayout() {
         tabBarActiveTintColor: Brand.pink,
         tabBarInactiveTintColor: Brand.muted,
         tabBarLabel: TabLabel,
+        tabBarBadgeStyle: { backgroundColor: Brand.pink, color: Brand.white, fontSize: 10, fontWeight: '700' },
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.home'), tabBarIcon: icon('home', 'home-outline') }} />
       <Tabs.Screen name="shop" options={{ title: t('tabs.shop'), tabBarIcon: icon('bag-handle', 'bag-handle-outline') }} />
       <Tabs.Screen name="wishlist" options={{ title: t('tabs.wishlist'), tabBarIcon: icon('heart', 'heart-outline') }} />
-      <Tabs.Screen name="cart" options={{ title: t('tabs.cart'), tabBarIcon: icon('cart', 'cart-outline') }} />
+      <Tabs.Screen
+        name="cart"
+        options={{
+          title: t('tabs.cart'),
+          tabBarIcon: icon('cart', 'cart-outline'),
+          // Items in the cart, as the website last reported them (no badge when empty).
+          tabBarBadge: cartCount > 0 ? (cartCount > 99 ? '99+' : cartCount) : undefined,
+          tabBarAccessibilityLabel: cartCount > 0 ? t('tabs.cartCount').replace('{n}', String(cartCount)) : undefined,
+        }}
+      />
       <Tabs.Screen name="account" options={{ title: t('tabs.account'), tabBarIcon: icon('person', 'person-outline') }} />
     </Tabs>
   );

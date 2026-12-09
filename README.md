@@ -11,6 +11,10 @@ Android/iOS app that shows https://koolseoul.com, built the same way as the Ma P
 - Android Back first closes the website's open pop-up (search by photo, wishlist sign-in…), then goes back in the
   website. Pages opened from the Shop menu: the header arrow also goes back in the website first.
 - Offline screen, automatic reload when the connection returns, pull to refresh (Android: only at the top of a page).
+- While a page loads, a soft placeholder in the shape of that page (home, product grid, product, cart) instead of a
+  white screen (`app/src/components/page-skeleton.tsx`, as in the Ma Petite Corée app). If the shop's server answers
+  with an error, a friendly "This page didn't load" screen with Try again.
+- The Cart tab shows how many items are in the cart, and reloads only when the cart changed on another tab.
 - Voice search is turned off in the app (no microphone access): the site then leaves out its microphone button.
   "Take a photo" opens the camera app (`plugins/with-camera-query.js`: Android 11+ needs it listed in the manifest).
 - Links: koolseoul.com and Shopify checkout/sign-in stay in the app; Instagram/TikTok/Facebook/… open their
