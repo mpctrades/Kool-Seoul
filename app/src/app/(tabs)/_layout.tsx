@@ -46,7 +46,7 @@ export default function TabsLayout() {
           tabBarIcon: icon('cart', 'cart-outline'),
           // Items in the cart, as the website last reported them (no badge when empty).
           tabBarBadge: cartCount > 0 ? (cartCount > 99 ? '99+' : cartCount) : undefined,
-          tabBarAccessibilityLabel: cartCount > 0 ? t('tabs.cartCount').replace('{n}', String(cartCount)) : undefined,
+          tabBarAccessibilityLabel: cartCount > 0 ? t('tabs.cartCount', { n: cartCount }) : undefined,
         }}
       />
       <Tabs.Screen name="account" options={{ title: t('tabs.account'), tabBarIcon: icon('person', 'person-outline') }} />

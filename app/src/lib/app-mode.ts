@@ -22,7 +22,55 @@ const APP_MODE_CSS = HIDDEN_IN_APP.length
   ? HIDDEN_IN_APP.map((s) => `html.ks-app ${s}`).join(',') + '{display:none!important}'
   : '';
 
-// Safe to run many times: Android may inject it before <head> exists.
+/**
+ * Messages the page script below sends to the app (window.ReactNativeWebView.postMessage).
+ * Kept next to the script that sends them; parsePageMessage() checks each one's shape.
+ */
+export type PageMessage =
+  /** The script runs in this page (the app stops re-sending it). */
+  | { type: 'ready' }
+  /** Store page: whether the customer is signed in. */
+  | { type: 'customer'; signedIn: boolean }
+  /** Store page: what is in the cart (item count + a signature of its contents). */
+  | { type: 'cart'; count: number; sig: string }
+  /** Answer to Android Back: whether the page closed a pop-up itself. */
+  | { type: 'back'; token: number; handled: boolean }
+  /** 'shown': the page drew its first content. 'timings': it finished loading. Times in ms (for testing). */
+  | { type: 'shown' | 'timings'; ttfb: number; fcp: number; dcl: number; load: number };
+
+export function parsePageMessage(data: string): PageMessage | null {
+  let m: Record<string, unknown>;
+  try {
+    m = JSON.parse(data);
+  } catch {
+    return null; // not one of ours
+  }
+  if (!m || typeof m !== 'object') return null;
+  switch (m.type) {
+    case 'ready':
+      return { type: 'ready' };
+    case 'customer':
+      return typeof m.signedIn === 'boolean' ? { type: 'customer', signedIn: m.signedIn } : null;
+    case 'cart':
+      return typeof m.count === 'number' && typeof m.sig === 'string' ? { type: 'cart', count: m.count, sig: m.sig } : null;
+    case 'back':
+      return typeof m.token === 'number' ? { type: 'back', token: m.token, handled: m.handled === true } : null;
+    case 'shown':
+    case 'timings': {
+      const n = (v: unknown) => (typeof v === 'number' ? v : 0);
+      return { type: m.type, ttfb: n(m.ttfb), fcp: n(m.fcp), dcl: n(m.dcl), load: n(m.load) };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Asks the page to close its open pop-up; it answers with a 'back' message carrying the same token. */
+export function backScript(token: number) {
+  return `window.__ksBack ? window.__ksBack(${token}) : window.ReactNativeWebView.postMessage(JSON.stringify({type:'back',token:${token},handled:false})); true;`;
+}
+
+// Safe to run many times: Android may inject it before <head> exists, or into the previous page.
 export const APP_MODE_SCRIPT = `
 (function () {
   window.KS_APP = true;
@@ -50,6 +98,7 @@ export const APP_MODE_SCRIPT = `
   function post(msg) {
     window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(msg));
   }
+  post({ type: 'ready' });
   // Android Back: close the page's open pop-up (search by photo, wishlist sign-in…) instead of leaving the page.
   // Answers {type:'back', handled} so the app knows whether to go back itself.
   window.__ksBack = function (token) {

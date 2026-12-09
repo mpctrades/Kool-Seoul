@@ -9,7 +9,7 @@ import { t } from '@/lib/i18n';
  *  - offline: no internet on the phone;
  *  - error: the page could not load, or the shop's server answered with an error (5xx).
  */
-export function OfflineScreen({ kind = 'offline', onRetry }: { kind?: 'offline' | 'error'; onRetry: () => void }) {
+export function PageErrorScreen({ kind = 'offline', onRetry }: { kind?: 'offline' | 'error'; onRetry: () => void }) {
   const offline = kind === 'offline';
   return (
     <View style={styles.container}>

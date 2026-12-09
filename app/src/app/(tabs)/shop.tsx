@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,9 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Brand } from '@/constants/brand';
 import { BRANDS, CATEGORIES, CONCERNS, KPOP, type Label, type MenuLink } from '@/constants/shop-menu';
 import { language, t } from '@/lib/i18n';
+import { openSitePage as openPage } from '@/lib/navigation';
 
 const label = (l: Label) => l[language] ?? l.en;
-const openPage = (path: string, title: string) => router.push({ pathname: '/web', params: { path, title } });
 
 /** Shop: the website's categories as a native menu; each one opens the website page. */
 export default function ShopScreen() {
