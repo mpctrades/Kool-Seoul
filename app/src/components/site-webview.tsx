@@ -118,6 +118,8 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
     setFirstLoadDone(true);
   }, []);
   useEffect(() => () => clearTimeout(skeletonTimer.current), []);
+  // Testing only: when this screen appeared / its latest page started loading (for the [perf] logs).
+  const loadStartedAt = useRef(Date.now());
   const currentUrl = useRef(source.uri);
   const googleNoticeAt = useRef(0);
   // Inside a checkout (and the payment pages it opens), every site stays in the page.
@@ -338,6 +340,7 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
             : undefined
         }
         onLoadStart={({ nativeEvent }) => {
+          if (__DEV__ && firstLoadDone) loadStartedAt.current = Date.now();
           // Slow page change on the shop: its placeholder, after a short delay. Never stays more than a few seconds.
           if (firstLoadDone && isSiteUrl(nativeEvent.url)) {
             const kind = skeletonKindFor(nativeEvent.url);
@@ -371,6 +374,12 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
           try {
             const msg = JSON.parse(e.nativeEvent.data);
             if (msg?.type === 'customer' && typeof msg.signedIn === 'boolean') noteSignedIn(msg.signedIn);
+            // The page drew its first content: show it now, no need to wait for every image and script.
+            if (msg?.type === 'shown') hideSkeleton();
+            if (__DEV__ && (msg?.type === 'shown' || msg?.type === 'timings')) {
+              const since = Date.now() - loadStartedAt.current;
+              console.log(`[perf] ${msg.type} ${pageKey(currentUrl.current)} on-screen-after=${since}ms ttfb=${msg.ttfb} fcp=${msg.fcp} dcl=${msg.dcl} load=${msg.load}`);
+            }
             if (msg?.type === 'cart' && typeof msg.count === 'number' && typeof msg.sig === 'string') {
               noteCartState(msg.count, msg.sig);
               noteCart(msg.count, msg.sig);

@@ -118,6 +118,38 @@ export const APP_MODE_SCRIPT = `
   // This script can arrive after the page's "load" event on Android.
   if (document.readyState === 'complete') { reportCustomer(); reportCart(); }
   else window.addEventListener('load', function () { reportCustomer(); reportCart(); });
+  // The page has drawn its first content (or finished reading its HTML): the app takes its loading
+  // placeholder away now, while images and the remaining scripts keep loading underneath, like in a browser.
+  // Also tells the timings (ms from the tap), for testing.
+  var shownSent = false;
+  function timings() {
+    var nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    var fcp = performance.getEntriesByName ? performance.getEntriesByName('first-contentful-paint')[0] : null;
+    return {
+      ttfb: nav ? Math.round(nav.responseStart) : 0,
+      fcp: fcp ? Math.round(fcp.startTime) : 0,
+      dcl: nav ? Math.round(nav.domContentLoadedEventEnd) : 0,
+      load: nav ? Math.round(nav.loadEventEnd) : 0,
+    };
+  }
+  function shown() {
+    if (shownSent) return;
+    shownSent = true;
+    var t = timings();
+    t.type = 'shown';
+    post(t);
+  }
+  try {
+    if (performance.getEntriesByName('first-contentful-paint').length) shown();
+    else if (window.PerformanceObserver) new PerformanceObserver(function (list) {
+      if (list.getEntriesByName('first-contentful-paint').length) shown();
+    }).observe({ type: 'paint', buffered: true });
+  } catch (e) {}
+  if (document.readyState !== 'loading') shown();
+  else document.addEventListener('DOMContentLoaded', shown);
+  window.addEventListener('load', function () {
+    setTimeout(function () { var t = timings(); t.type = 'timings'; post(t); }, 0);
+  });
   // Sign-in page: "Continue with Google" cannot work inside an app (Google refuses app WebViews).
   // Hide it; "Continue with Shop" and the email code still work.
   // (Backslashes doubled: this script is a template string, which drops single ones.)
