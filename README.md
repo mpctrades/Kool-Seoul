@@ -45,8 +45,8 @@ EAS project: https://expo.dev/accounts/mpctrades/projects/kool-seoul (package `c
   3. Make a new build. `app/app.config.js` then adds OneSignal automatically.
   To send: OneSignal dashboard → Messages → New Push. Put a koolseoul.com link in "Launch URL" to open that page inside the app. For a pop-up on the screen, use an Android channel with "Urgent" importance (Settings → Android Notification Categories).
 
-## Before Play Store (see ../android-app/store/new-website-app-checklist.md)
+## Google Play
 
-- Confirm the **package name** with the owner (it can never change after the first Play upload).
-- Decide what the app adds beyond the website (push notifications, etc.) — Play may refuse a pure WebView app.
-- Optionally hide the site's header/footer in the app and rely on the native tabs.
+Everything for the Play Store is in [`store/`](store/): start with
+[`store/play-console-checklist.md`](store/play-console-checklist.md) (steps and status), then the listing text,
+data-safety answers, privacy and delete-account pages, and the graphics and screenshots.
