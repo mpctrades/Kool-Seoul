@@ -9,7 +9,7 @@ internal testing, then production. Written 2026-12-10.
 | Step | Who | State |
 |---|---|---|
 | Store texts, icon, feature graphic, 5 screenshots (this folder) | Dev | Done (10 Dec) |
-| Production build `.aab`, versionCode 2 | Dev | EAS build started 10 Dec |
+| Production build `.aab`, version 1.0.0 (versionCode 2) | Dev | Done (10 Dec): `~/Documents/kool-seoul-builds/kool-seoul-play-10dec.aab` |
 | Remove the `STORE_ID = 'mpc'` add-to-cart script from the live Kool Seoul theme | Theme / owner | **To do before release** |
 | Publish `/pages/app-privacy` and `/pages/delete-account` on koolseoul.com | Owner | To do |
 | Check Shopify → Settings → Customer events (pixels) and finish `data-safety.md` | Owner + dev | To do |
