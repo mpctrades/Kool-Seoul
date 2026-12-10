@@ -1,0 +1,73 @@
+# Google Play Console: Kool Seoul, step by step
+
+Kool Seoul goes on the same verified **MPC Trades** organization account as Ma Petite Corée
+(developer ID 8953238092339855905). Organization accounts need no 12-tester / 14-day closed test:
+internal testing, then production. Written 2026-12-10.
+
+## Status
+
+| Step | Who | State |
+|---|---|---|
+| Store texts, icon, feature graphic, 5 screenshots (this folder) | Dev | Done (10 Dec) |
+| Production build `.aab`, versionCode 2 | Dev | EAS build started 10 Dec |
+| Remove the `STORE_ID = 'mpc'` add-to-cart script from the live Kool Seoul theme | Theme / owner | **To do before release** |
+| Publish `/pages/app-privacy` and `/pages/delete-account` on koolseoul.com | Owner | To do |
+| Check Shopify → Settings → Customer events (pixels) and finish `data-safety.md` | Owner + dev | To do |
+| Create the app in Play Console (steps 1–4 below) | Account admin | To do |
+| First release to internal testing, test on phones, then production | Account admin + dev | To do |
+
+## 0. Before
+
+- **Package name** `com.koolseoul.app` is fixed for ever after the first upload. It is already used by the
+  test builds and the EAS signing key. Change it now or never.
+- **Minimum functionality risk.** Play can refuse an app that only shows a website. Kool Seoul adds native
+  tabs, a native Shop menu, a cart badge, a cart reminder notification, an offline screen and loading
+  placeholders. If Play refuses it, the next step is shop announcements (OneSignal, see the app README).
+
+## 1. Create the app
+
+Play Console (MPC Trades) → Home → **Create app**: name **Kool Seoul**, default language **English (United
+States) – en-US**, **App**, **Free**. Accept the declarations.
+
+## 2. App content (Policy → App content)
+
+| Section | Answer |
+|---|---|
+| Privacy policy | https://koolseoul.com/pages/app-privacy (publish it first: `privacy-policy-app.md`) |
+| App access | All functions usable without an account. Signing in only for orders. Nothing to give reviewers. |
+| Ads | No ads (no ad SDK in the app). |
+| Content rating | Questionnaire: shopping app, no violence, no gambling, users can buy physical goods. |
+| Target audience | 18 and over (as Ma Petite Corée). |
+| Data safety | Answers in `data-safety.md` (finish the pixel check first). |
+| Data deletion | https://koolseoul.com/pages/delete-account (`delete-account-page.md`) |
+| Government / financial / health / news apps | No. |
+
+## 3. Store listing
+
+Grow → Store presence → **Main store listing**: texts in `listing.md`; icon `graphics/icon-512.png`, feature
+graphic `graphics/feature-graphic-1024x500.png`, phone screenshots `graphics/screenshots/` (5, 1080×2160).
+Store settings: category **Shopping**, email contact@koolseoul.com, website https://koolseoul.com.
+
+## 4. First release (internal testing)
+
+1. Testing → **Internal testing** → Create release. Let Google manage the app signing key (default).
+2. Upload the `.aab` from the EAS production build (expo.dev → kool-seoul → Builds → the production build →
+   Download). The first upload of a new app must be done by hand in Play Console; `eas submit` works only
+   after that.
+3. Release notes: "First release of the Kool Seoul app."
+4. Testers: create an email list (the team), roll out, open the opt-in link on each phone and install from Play.
+5. Check on the phones: home, Shop menu, product, add to cart, cart badge, checkout up to payment, sign-in,
+   Back button, offline screen.
+
+## 5. Public release
+
+Production → Create release → **Promote** the internal release (same `.aab`), countries: all where the
+shop ships, roll out. Google reviews a new app in about 1–7 days. The app is public when the review passes.
+
+## 6. Later: uploads from GitHub / the Mac
+
+- `eas.json` → `submit.production.android` already uploads to the internal track as a draft.
+- Give the existing MPC upload service account (project `mpc-play-upload-516710`) access to Kool Seoul in
+  Play Console → Users and permissions (release rights on this app), then store its key in EAS once:
+  `cd app && npx eas-cli credentials -p android` → Google Service Account → upload the key.
+- After that, GitHub → Actions → **Android CI/CD** → Run workflow builds and uploads a new version by itself.

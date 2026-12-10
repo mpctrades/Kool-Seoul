@@ -1,0 +1,41 @@
+# Shopify page: /pages/delete-account
+
+Shopify admin → Online Store → Pages → Add page. Title **Delete my account**, handle `delete-account`,
+visible. Then enter https://koolseoul.com/pages/delete-account in Play Console → App content → Data deletion.
+
+Also add a link to this page at the bottom of the account page (`/pages/my-account`, the app's Account tab),
+so it can be reached from inside the app.
+
+---
+
+## Delete my account and data
+
+**Kool Seoul app**: the app keeps nothing about you on our side. Everything it stores (the cart reminder
+note) stays on your phone and is erased when you uninstall the app.
+
+**Shop customer account**: to delete your account (name, email, addresses, wishlist, order history), fill in
+the form below, or email **contact@koolseoul.com** from your account's email address with the subject
+"Account deletion". We confirm the deletion within 30 days. Invoices are kept for the period the law
+requires, then deleted.
+
+---
+
+## Request form (bottom of the page)
+
+A plain Shopify contact form in the page HTML (Ma Petite Corée uses the same): it posts to `/contact` with
+the tag `account-deletion`, subject "Account deletion", the account email (required) and a prefilled
+message. Staff check the request comes from the account's address, then Shopify admin → Customers → the
+customer → **Erase personal data**.
+
+```html
+<form method="post" action="/contact#delete-request" accept-charset="UTF-8">
+  <input type="hidden" name="form_type" value="contact">
+  <input type="hidden" name="utf8" value="✓">
+  <input type="hidden" name="contact[tags]" value="account-deletion">
+  <input type="hidden" name="contact[subject]" value="Account deletion">
+  <label for="del-email">Your account email</label>
+  <input id="del-email" type="email" name="contact[email]" required autocomplete="email">
+  <textarea name="contact[body]" rows="3">Please delete my Kool Seoul account and its data.</textarea>
+  <button type="submit">Send deletion request</button>
+</form>
+```
