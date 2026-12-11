@@ -39,6 +39,8 @@ const strings = {
     'shop.track': 'Track my order',
     'shop.faq': 'FAQ',
     'shop.contact': 'Contact us',
+    'shop.privacy': 'Privacy policy',
+    'shop.deleteAccount': 'Delete my account',
     'shop.search': 'Search',
   },
   ja: {
@@ -74,6 +76,8 @@ const strings = {
     'shop.track': '注文を追跡',
     'shop.faq': 'よくある質問',
     'shop.contact': 'お問い合わせ',
+    'shop.privacy': 'プライバシーポリシー',
+    'shop.deleteAccount': 'アカウントの削除',
     'shop.search': '検索',
   },
 } as const;

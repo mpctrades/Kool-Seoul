@@ -39,7 +39,7 @@ States) – en-US**, **App**, **Free**. Accept the declarations.
 | Content rating | Questionnaire: shopping app, no violence, no gambling, users can buy physical goods. |
 | Target audience | 18 and over (as Ma Petite Corée). |
 | Data safety | Answers in `data-safety.md` (finish the pixel check first). |
-| Data deletion | https://koolseoul.com/pages/delete-account (`delete-account-page.md`) |
+| Data deletion | https://koolseoul.com/pages/delete-account (`delete-account-page.md`). In the app: Shop tab → More → Delete my account |
 | Government / financial / health / news apps | No. |
 
 ## 3. Store listing

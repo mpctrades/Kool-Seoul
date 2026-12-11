@@ -3,8 +3,8 @@
 Shopify admin → Online Store → Pages → Add page. Title **Delete my account**, handle `delete-account`,
 visible. Then enter https://koolseoul.com/pages/delete-account in Play Console → App content → Data deletion.
 
-Also add a link to this page at the bottom of the account page (`/pages/my-account`, the app's Account tab),
-so it can be reached from inside the app.
+The app opens this page from **Shop tab → More → Delete my account** (and the privacy page from
+**Privacy policy** just above it), so both pages must be live before the app is released.
 
 ---
 
