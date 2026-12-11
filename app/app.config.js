@@ -1,14 +1,9 @@
-// Adds OneSignal (shop announcements) only once it is set up:
-//  1. the OneSignal App ID in app.json → expo.extra.oneSignalAppId
-//  2. the Firebase file for Android saved as ./google-services.json
-// Without them the app builds without OneSignal; cart reminders still work.
-const fs = require('fs');
-const path = require('path');
+// Adds OneSignal (shop announcements) only once it is set up (see plugins/onesignal-enabled.js).
+// Without it the app builds without OneSignal; cart reminders still work.
+const oneSignalEnabled = require('./plugins/onesignal-enabled');
 
 module.exports = ({ config }) => {
-  const appId = config.extra?.oneSignalAppId;
-  const firebaseFile = path.join(__dirname, 'google-services.json');
-  if (!appId || !fs.existsSync(firebaseFile)) return config;
+  if (!oneSignalEnabled()) return config;
   return {
     ...config,
     android: { ...config.android, googleServicesFile: './google-services.json' },

@@ -17,6 +17,7 @@ account, checkout and pixels are declared below.
 | `utm_source=app` on the first page | Shop analytics only, no identifier | Not collected |
 | Camera | The phone's own camera app, only when you tap "Take a photo" on the site | Not collected by the app |
 | Push token | None: OneSignal is not in the build until `oneSignalAppId` and `google-services.json` are set | Not collected (change if OneSignal is added: Device IDs, shared with OneSignal) |
+| SDKs in the build | Expo notifications (local cart reminder; Firebase messaging library included but no push token is requested), WebView, NetInfo. OneSignal is linked only once set up (`react-native.config.js`) | Nothing collected by these |
 
 ## Shop pages in the app (Shopify)
 
@@ -47,5 +48,7 @@ extra rows; use them if Kool Seoul's pixels are similar:
 
 - **Encrypted in transit**: Yes (all pages are HTTPS).
 - **Data deletion**: Yes, by web request: https://koolseoul.com/pages/delete-account (`delete-account-page.md`).
+  In the app: **Shop tab → More → Delete my account** (opens that page). The privacy policy is at
+  **Shop tab → More → Privacy policy**.
   App data on the phone is erased by uninstalling the app.
 - **Account creation**: Yes, through the shop's sign-up page in the app (so the deletion link is required).
