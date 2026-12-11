@@ -9,7 +9,8 @@ internal testing, then production. Written 2026-12-10.
 | Step | Who | State |
 |---|---|---|
 | Store texts, icon, feature graphic, 5 screenshots (this folder) | Dev | Done (10 Dec) |
-| Production build `.aab`, version 1.0.0 (versionCode 2) | Dev | Done (10 Dec): `~/Documents/kool-seoul-builds/kool-seoul-play-10dec.aab` |
+| Production build `.aab`, version 1.0.0 (versionCode 3): OneSignal left out, in-app privacy and delete-account rows | Dev | Done (11 Dec): `~/Documents/kool-seoul-builds/kool-seoul-play-11dec.aab` (use this one, not the 10 Dec file) |
+| Play policy check of the build: target API 36, 16 KB pages, permissions, no debug, in-app privacy policy and account deletion | Dev | Done (11 Dec) |
 | Remove the `STORE_ID = 'mpc'` add-to-cart script from the live Kool Seoul theme | Theme / owner | **To do before release** |
 | Publish `/pages/app-privacy` and `/pages/delete-account` on koolseoul.com | Owner | To do |
 | Check Shopify → Settings → Customer events (pixels) and finish `data-safety.md` | Owner + dev | To do |
@@ -51,8 +52,8 @@ Store settings: category **Shopping**, email contact@koolseoul.com, website http
 ## 4. First release (internal testing)
 
 1. Testing → **Internal testing** → Create release. Let Google manage the app signing key (default).
-2. Upload the `.aab` from the EAS production build (expo.dev → kool-seoul → Builds → the production build →
-   Download). The first upload of a new app must be done by hand in Play Console; `eas submit` works only
+2. Upload `~/Documents/kool-seoul-builds/kool-seoul-play-11dec.aab` (or the newest production build from
+   expo.dev → kool-seoul → Builds → Download). The first upload of a new app must be done by hand in Play Console; `eas submit` works only
    after that.
 3. Release notes: "First release of the Kool Seoul app."
 4. Testers: create an email list (the team), roll out, open the opt-in link on each phone and install from Play.
