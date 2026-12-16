@@ -5,8 +5,8 @@ visible. Its address, https://koolseoul.com/pages/app-privacy, goes in Play Cons
 Privacy policy. The shop's own policy (https://koolseoul.com/policies/privacy-policy) stays as it is.
 Facts come from `data-safety.md`; change both together.
 
-**Before publishing**: fill in the company name and address in the last paragraph (the business that runs
-koolseoul.com).
+**Before publishing**: the company is filled in as the site footer shows it (MPC Trades, Seoul); add the full
+street address if you want it shown. Put the publishing date in "Last updated".
 
 ---
 
@@ -45,6 +45,6 @@ settings at any time.
 **Deleting your data**: uninstalling the app erases everything it kept on the phone. To delete your shop
 account and its data, see https://koolseoul.com/pages/delete-account or write to contact@koolseoul.com.
 
-**Contact**: contact@koolseoul.com · [Company name, address]
+**Contact**: contact@koolseoul.com · MPC Trades, Seoul, South Korea
 
 _Last updated: [date the page is published]_
