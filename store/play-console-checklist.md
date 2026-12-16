@@ -2,7 +2,7 @@
 
 Kool Seoul goes on the same verified **MPC Trades** organization account as Ma Petite Corée
 (developer ID 8953238092339855905). Organization accounts need no 12-tester / 14-day closed test:
-internal testing, then production. Written 2026-12-10.
+internal testing, then production. Written 2026-12-10, status updated 2026-12-16.
 
 ## Status
 
@@ -11,9 +11,12 @@ internal testing, then production. Written 2026-12-10.
 | Store texts, icon, feature graphic, 5 screenshots (this folder) | Dev | Done (10 Dec) |
 | Production build `.aab`, version 1.0.0 (versionCode 3): OneSignal left out, in-app privacy and delete-account rows | Dev | Done (11 Dec): `~/Documents/kool-seoul-builds/kool-seoul-play-11dec.aab` (use this one, not the 10 Dec file) |
 | Play policy check of the build: target API 36, 16 KB pages, permissions, no debug, in-app privacy policy and account deletion | Dev | Done (11 Dec) |
-| Remove the `STORE_ID = 'mpc'` add-to-cart script from the live Kool Seoul theme | Theme / owner | **To do before release** |
-| Publish `/pages/app-privacy` and `/pages/delete-account` on koolseoul.com | Owner | To do |
-| Check Shopify → Settings → Customer events (pixels) and finish `data-safety.md` | Owner + dev | To do |
+| Live theme: change the add-to-cart script's `STORE_ID = 'mpc'` to `'ks'` (or remove it) | Theme / owner | **To do before release** (still live on 16 Dec) |
+| Publish `/pages/app-privacy` and `/pages/delete-account` on koolseoul.com (fill in company name/address first) | Owner | To do (both 404 on 16 Dec) |
+| Check Shopify → Settings → Customer events (pixels) and finish `data-safety.md` | Owner + dev | To do. Theme scripts sending to `staff.mapetitecoree.com` found and declared (16 Dec) |
+| Japanese (ja-JP) listing text and release notes | Dev | Done (16 Dec): `listing.md`, `release-notes/1.0.0.json` |
+| Japanese screenshots (`graphics/screenshots/ja-JP/`) | Dev, on a phone set to Japanese | To do (optional: Play shows the English ones otherwise) |
+| Launch day: announcement texts, Google Play badge in the website footer | Dev / owner | Ready (16 Dec): `launch-announcement.md`, `theme/snippets/ks-app-badge.liquid` |
 | Create the app in Play Console (steps 1–4 below) | Account admin | To do |
 | First release to internal testing, test on phones, then production | Account admin + dev | To do |
 
@@ -48,6 +51,8 @@ States) – en-US**, **App**, **Free**. Accept the declarations.
 Grow → Store presence → **Main store listing**: texts in `listing.md`; icon `graphics/icon-512.png`, feature
 graphic `graphics/feature-graphic-1024x500.png`, phone screenshots `graphics/screenshots/` (5, 1080×2160).
 Store settings: category **Shopping**, email contact@koolseoul.com, website https://koolseoul.com.
+Manage translations → **Japanese (ja-JP)**: the texts at the end of `listing.md`. Optional, as Ma Petite
+Corée: a short YouTube demo video in the "Video" field.
 
 ## 4. First release (internal testing)
 
@@ -55,7 +60,7 @@ Store settings: category **Shopping**, email contact@koolseoul.com, website http
 2. Upload `~/Documents/kool-seoul-builds/kool-seoul-play-11dec.aab` (or the newest production build from
    expo.dev → kool-seoul → Builds → Download). The first upload of a new app must be done by hand in Play Console; `eas submit` works only
    after that.
-3. Release notes: "First release of the Kool Seoul app."
+3. Release notes: `release-notes/1.0.0.json` (en-US and ja-JP).
 4. Testers: create an email list (the team), roll out, open the opt-in link on each phone and install from Play.
 5. Check on the phones: home, Shop menu, product, add to cart, cart badge, checkout up to payment, sign-in,
    Back button, offline screen.
@@ -72,3 +77,12 @@ shop ships, roll out. Google reviews a new app in about 1–7 days. The app is p
   Play Console → Users and permissions (release rights on this app), then store its key in EAS once:
   `cd app && npx eas-cli credentials -p android` → Google Service Account → upload the key.
 - After that, GitHub → Actions → **Android CI/CD** → Run workflow builds and uploads a new version by itself.
+- Or upload one `.aab` from the Mac as a draft internal release with release notes, as for Ma Petite Corée:
+  `python3 app/scripts/play-upload.py <key.json> com.koolseoul.app <file.aab> <versionCode> store/release-notes/<version>.json`
+  (needs `pip install google-auth requests`; nothing is rolled out until someone publishes it in Play Console).
+
+## 7. Launch day
+
+1. Check https://play.google.com/store/apps/details?id=com.koolseoul.app opens.
+2. Push the footer badge (`theme/snippets/ks-app-badge.liquid`, see its comment) to the live theme.
+3. Send the newsletter and social posts in `launch-announcement.md`.

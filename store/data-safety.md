@@ -3,7 +3,8 @@
 _Written 2026-12-10, checked against the app code (`app/src/`) and build config. Change this file, the
 privacy page and Play Console together._
 
-The Kool Seoul app has **no server of its own** and no analytics or ad SDK. It shows koolseoul.com in a
+The Kool Seoul app has **no server of its own** and no analytics or ad SDK, but the shop's theme sends
+visit statistics to MPC Trades' staff server (see the section about it below). It shows koolseoul.com in a
 WebView. Google counts what the shop's pages collect inside the app as collected by the app, so the shop's
 account, checkout and pixels are declared below.
 
@@ -41,8 +42,25 @@ extra rows; use them if Kool Seoul's pixels are similar:
 | Device or other IDs | Yes (pixel cookies) | Yes | Analytics, Advertising or marketing | Same |
 | Personal info → Email address | Yes | Yes (Omnisend) | Advertising or marketing | Yes |
 
-**Removed, not declared**: the theme's add-to-cart script that posted to `staff.mapetitecoree.com`
-(store `mpc`). It must be gone from the live theme before release (see `play-console-checklist.md`).
+## Theme scripts that send to MPC Trades' own server (`staff.mapetitecoree.com`)
+
+Found in the live theme (KS 7.0.9, id 193066238264) on 2026-12-16. MPC Trades runs both shops and this
+server, so this is **collected by the developer, not shared**. Every row must be declared:
+
+| Script (where in the page) | Sends | Play data type | Purpose |
+|---|---|---|---|
+| Visitor log (`STORE='ks'`, `/api/visitor`) | Random visitor id (localStorage `_vsid`), page, page title, add-to-cart clicks, screen size, time zone | App activity → App interactions; Device or other IDs | Analytics |
+| Presence ping (`/api/presence`, every 25 s) | Random session id, shop | Device or other IDs | Analytics |
+| Add-to-cart log (`STORE_ID = 'mpc'`, `/api/atc`, `/api/atc-convert`) | Session id, product added, order id and total after checkout | App activity → App interactions; Financial info → Purchase history | Analytics |
+| Photo search (`/api/visual-search`) | The photo the user chooses, only when they use "Search by photo" | Photos and videos → Photos (not stored, if the server does not keep it: check) | App functionality |
+| "Product not found" form (`/api/brand-request`) | Email, product asked for, newsletter choice | Personal info → Email address | App functionality, Advertising or marketing (newsletter, only if ticked) |
+
+All of these are **required for using the page, not optional** (they run on their own), except the photo
+search and the form (Optional: Yes). Encrypted in transit: yes (HTTPS).
+
+**Fix before release**: the add-to-cart script still says `STORE_ID = 'mpc'`, so Kool Seoul carts are counted
+as Ma Petite Corée in the staff dashboard. Change it to `'ks'` (or remove the script) in the live theme. It is
+declared above either way.
 
 ## Other answers
 
