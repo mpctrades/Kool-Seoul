@@ -16,7 +16,13 @@ The Kool Seoul app (Android) shows our shop, koolseoul.com, with native tabs, a 
 
 **What the app keeps**
 
-- The app has no server of its own and sends nothing about you to us beyond the shop pages you open.
+- The app itself has no server and adds no tracking of its own. The shop pages it shows send visit
+  statistics to our own server (staff.mapetitecoree.com, run by MPC Trades, which runs Kool Seoul): a random
+  visitor number, the pages you open, items added to the cart and orders placed, screen size and time zone.
+  No name or email is attached to them. We use them only to see how the shop is used.
+- **Search by photo**: when you choose this, the photo you pick is sent to our server to find the product.
+- **"Product not found" form**: if you fill it in, we keep your email and the product you asked for, to tell
+  you when it arrives (and to send our newsletter only if you tick it).
 - **Cart reminder**: when your cart has items, the app schedules one reminder on your phone for the next day.
   It keeps a short note of which cart it reminded you about, on the phone only.
 - **Language**: phones set to Japanese open the Japanese pages of the shop. No location is used.

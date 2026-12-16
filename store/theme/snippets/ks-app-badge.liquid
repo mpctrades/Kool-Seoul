@@ -1,0 +1,36 @@
+{%- comment -%}
+  KS-APP-BADGE [CLAUDE 2026-12-16] "Get it on Google Play" badge for the footer, copied from the
+  Ma Petite Corée one (mpc-app-badge). Official Google badge in English or Japanese (/ja pages).
+  Hidden inside the app (html.ks-app) and on iPhone/iPad (no iOS app yet).
+  Push on launch day only, once the Play link opens: add {%- render 'ks-app-badge' -%} in the footer
+  section (<footer class="ks11-ft">) under the social icons.
+{%- endcomment -%}
+{%- liquid
+  assign badge_lang = 'en'
+  assign alt = 'Get it on Google Play'
+  if localization.language.iso_code == 'ja'
+    assign badge_lang = 'ja'
+    assign alt = 'Google Play で手に入れよう'
+  endif
+-%}
+<div class="ks-app-badge">
+  <a href="https://play.google.com/store/apps/details?id=com.koolseoul.app" target="_blank" rel="noopener">
+    <img
+      src="https://play.google.com/intl/en_us/badges/static/images/badges/{{ badge_lang }}_badge_web_generic.png"
+      alt="{{ alt }}"
+      width="180"
+      height="70"
+      loading="lazy">
+  </a>
+</div>
+<style>
+  .ks-app-badge { margin-top: 12px; text-align: center; }
+  .ks-app-badge a { display: inline-block; }
+  .ks-app-badge img { display: block; width: 170px; height: auto; }
+  html.ks-app .ks-app-badge, html.ks-ios .ks-app-badge { display: none !important; }
+</style>
+<script>
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    document.documentElement.classList.add('ks-ios');
+  }
+</script>
