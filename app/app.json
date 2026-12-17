@@ -81,7 +81,8 @@
       "eas": {
         "projectId": "aed8df23-e149-49d2-aae0-f88502563896"
       },
-      "oneSignalAppId": ""
+      "oneSignalAppId": "",
+      "pushApi": "https://api.koolseoul.com"
     }
   }
 }

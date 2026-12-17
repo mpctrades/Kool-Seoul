@@ -33,6 +33,10 @@ export type PageMessage =
   | { type: 'customer'; signedIn: boolean }
   /** Store page: what is in the cart (item count + a signature of its contents). */
   | { type: 'cart'; count: number; sig: string }
+  /** The website's wishlist (product handles, kept by the theme in localStorage "mpcWishlist"). */
+  | { type: 'wishlist'; handles: string[] }
+  /** Signed customer identity from the theme (snippet ks-app-customer-link), for order alerts. */
+  | { type: 'customerLink'; customerId: string | null; ts?: number; sig?: string }
   /** Answer to Android Back: whether the page closed a pop-up itself. */
   | { type: 'back'; token: number; handled: boolean }
   /** 'shown': the page drew its first content. 'timings': it finished loading. Times in ms (for testing). */
@@ -53,6 +57,13 @@ export function parsePageMessage(data: string): PageMessage | null {
       return typeof m.signedIn === 'boolean' ? { type: 'customer', signedIn: m.signedIn } : null;
     case 'cart':
       return typeof m.count === 'number' && typeof m.sig === 'string' ? { type: 'cart', count: m.count, sig: m.sig } : null;
+    case 'customerLink':
+      if (m.customerId == null) return { type: 'customerLink', customerId: null };
+      return /^\d{1,20}$/.test(String(m.customerId)) && typeof m.ts === 'number' && typeof m.sig === 'string' && /^[0-9a-f]{64}$/.test(m.sig)
+        ? { type: 'customerLink', customerId: String(m.customerId), ts: m.ts, sig: m.sig }
+        : null;
+    case 'wishlist':
+      return Array.isArray(m.handles) ? { type: 'wishlist', handles: m.handles.filter((h: unknown): h is string => typeof h === 'string').slice(0, 500) } : null;
     case 'back':
       return typeof m.token === 'number' ? { type: 'back', token: m.token, handled: m.handled === true } : null;
     case 'shown':
@@ -164,9 +175,30 @@ export const APP_MODE_SCRIPT = `
     if (isCartChange(url)) this.addEventListener('loadend', reportCart);
     return origOpen.apply(this, arguments);
   };
+  // Store pages: tell the app what is in the wishlist (for back-in-stock and price-drop alerts), after each
+  // load and each change the page makes. The theme keeps it in localStorage "mpcWishlist": [{h: handle}, …].
+  var WL = 'mpcWishlist', wlTimer = 0;
+  function reportWishlist() {
+    clearTimeout(wlTimer);
+    wlTimer = setTimeout(function () {
+      try {
+        var a = JSON.parse(localStorage.getItem(WL) || '[]');
+        if (!Array.isArray(a)) return;
+        post({ type: 'wishlist', handles: a.map(function (i) { return i && i.h; }).filter(function (h) { return typeof h === 'string'; }) });
+      } catch (e) {}
+    }, 300);
+  }
+  try {
+    var origSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      var r = origSet.apply(this, arguments);
+      if (k === WL && this === window.localStorage) reportWishlist();
+      return r;
+    };
+  } catch (e) {}
   // This script can arrive after the page's "load" event on Android.
-  if (document.readyState === 'complete') { reportCustomer(); reportCart(); }
-  else window.addEventListener('load', function () { reportCustomer(); reportCart(); });
+  if (document.readyState === 'complete') { reportCustomer(); reportCart(); reportWishlist(); }
+  else window.addEventListener('load', function () { reportCustomer(); reportCart(); reportWishlist(); });
   // The page has drawn its first content (or finished reading its HTML): the app takes its loading
   // placeholder away now, while images and the remaining scripts keep loading underneath, like in a browser.
   // Also tells the timings (ms from the tap), for testing.

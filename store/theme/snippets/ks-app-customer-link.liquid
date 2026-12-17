@@ -1,0 +1,25 @@
+{%- comment -%}
+  Kool Seoul app only: tells the app which customer is signed in, signed with the theme setting
+  "Kool Seoul app secret" (settings.ks_app_secret, same value as APP_SECRET on the app server), so the server
+  can send "order shipped / delivered" alerts to this phone. Rendered in layout/theme.liquid before </body>.
+  Nothing happens on the website, or while the setting is empty. The signature is valid 24 h on the server.
+{%- endcomment -%}
+{%- if settings.ks_app_secret != blank -%}
+<script>
+  (function () {
+    if (!window.ReactNativeWebView || !/KoolSeoulApp/.test(navigator.userAgent)) return;
+    {%- if customer -%}
+      {%- assign ks_ts = 'now' | date: '%s' -%}
+      {%- capture ks_payload -%}{{ customer.id }}:{{ ks_ts }}{%- endcapture -%}
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: 'customerLink',
+        customerId: {{ customer.id | json }},
+        ts: {{ ks_ts }},
+        sig: {{ ks_payload | hmac_sha256: settings.ks_app_secret | json }}
+      }));
+    {%- else -%}
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'customerLink', customerId: null }));
+    {%- endif -%}
+  })();
+</script>
+{%- endif -%}

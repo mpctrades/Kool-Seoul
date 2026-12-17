@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 
 import { Brand } from '@/constants/brand';
 import { openFromNotification, startNotifications } from '@/lib/notifications';
+import { noteOpened } from '@/lib/push-server';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -25,7 +26,10 @@ export default function RootLayout() {
   useEffect(() => {
     function open(response: Notifications.NotificationResponse | null) {
       if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
-      const url = response.notification.request.content.data?.url;
+      const data = response.notification.request.content.data ?? {};
+      // Cart reminder: data.url. Server alerts: data.path (site path or "app:/…") and data.notificationId.
+      const url = typeof data.path === 'string' ? data.path : data.url;
+      if (data.notificationId != null) noteOpened(data.notificationId);
       Notifications.clearLastNotificationResponse();
       // Let the tabs mount first when the tap started the app.
       setTimeout(() => openFromNotification(typeof url === 'string' ? url : undefined), 300);
