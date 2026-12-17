@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { Text, type ColorValue } from 'react-native';
+import { Platform, Text, type ColorValue } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { useCartCount } from '@/lib/cart';
@@ -16,9 +16,16 @@ function icon(active: IconName, inactive: IconName) {
 }
 
 // Long words shrink a little to fit the tab instead of ending in "…".
+// iPhone: the tab bar keeps its height at the largest text sizes, so the label stops growing before it is cut off.
 function TabLabel({ color, children }: { color: ColorValue; children: string }) {
   return (
-    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color, fontSize: 11, fontWeight: '600', marginHorizontal: 2 }}>
+    <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.75}
+      maxFontSizeMultiplier={Platform.OS === 'ios' ? 1.3 : undefined}
+      style={{ color, fontSize: 11, fontWeight: '600', marginHorizontal: 2 }}
+    >
       {children}
     </Text>
   );
