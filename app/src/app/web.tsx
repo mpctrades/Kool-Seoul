@@ -37,7 +37,7 @@ export default function WebScreen() {
             : undefined,
         }}
       />
-      <SiteWebView ref={webview} path={safePath} onCanGoBackChange={setCanGoBack} onTitleChange={setPageTitle} />
+      <SiteWebView ref={webview} path={safePath} onCanGoBackChange={setCanGoBack} onTitleChange={setPageTitle} subPage />
     </SafeAreaView>
   );
 }

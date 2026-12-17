@@ -18,9 +18,25 @@ const HIDDEN_IN_APP: string[] = [
   '.ks-sp-acts .ks-sp-sep',
 ];
 
-const APP_MODE_CSS = HIDDEN_IN_APP.length
-  ? HIDDEN_IN_APP.map((s) => `html.ks-app ${s}`).join(',') + '{display:none!important}'
-  : '';
+// Also hidden on pages opened over the tabs (Shop menu, links), where the app's own title bar with its back arrow
+// is above the page: the shipping bar and the big logo only push the content down there. The search bar and the
+// header icons stay (the header also holds the mini-cart, login and menu pop-ups, so it is not hidden as a whole).
+const HIDDEN_ON_SUB_PAGES: string[] = ['#shopify-section-ks11-bar', '#shopify-section-header .hdr-logo'];
+
+// Without the logo, the search bar and the header icons share one row. On phones the theme floats the search
+// bar under the icon row (position:absolute) and keeps 60px free for it below the header: both undone here.
+const SUB_PAGE_HEADER_CSS =
+  'html.ks-app-sub #shopify-section-header .hdr-open-search{position:static!important;top:auto!important;left:auto!important;right:auto!important}' +
+  'html.ks-app-sub #shopify-section-header .hdr-content{padding-bottom:0!important}';
+
+const APP_MODE_CSS =
+  (HIDDEN_IN_APP.length ? HIDDEN_IN_APP.map((s) => `html.ks-app ${s}`).join(',') + '{display:none!important}' : '') +
+  HIDDEN_ON_SUB_PAGES.map((s) => `html.ks-app-sub ${s}`).join(',') +
+  '{display:none!important}' +
+  SUB_PAGE_HEADER_CSS;
+
+/** Marks a page opened over the tabs (see HIDDEN_ON_SUB_PAGES). Runs before APP_MODE_SCRIPT. */
+export const SUB_PAGE_SCRIPT = `document.documentElement.classList.add('ks-app-sub');`;
 
 /**
  * Messages the page script below sends to the app (window.ReactNativeWebView.postMessage).

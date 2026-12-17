@@ -12,7 +12,7 @@ import { useOnline } from '@/hooks/use-online';
 import { usePageSkeleton } from '@/hooks/use-page-skeleton';
 import { noteSignedIn } from '@/lib/account';
 import { noteCustomerLink, noteWishlist } from '@/lib/push-server';
-import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, parsePageMessage } from '@/lib/app-mode';
+import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, parsePageMessage, SUB_PAGE_SCRIPT } from '@/lib/app-mode';
 import { noteCartReport } from '@/lib/cart';
 import { t } from '@/lib/i18n';
 import { decideLink, payingAfter } from '@/lib/links';
@@ -38,14 +38,17 @@ type Props = {
   onCanGoBackChange?: (canGoBack: boolean) => void;
   /** The page's own title (without " – Kool Seoul"), once it has loaded. */
   onTitleChange?: (title: string) => void;
+  /** A page opened over the tabs, under the app's title bar: the site's shipping bar and logo are hidden. */
+  subPage?: boolean;
 };
 
 /**
  * The website in the app: one WebView with the app's rules for links, Back, loading, errors and offline.
  * The page talks to the app through APP_MODE_SCRIPT (lib/app-mode.ts); where links open: lib/links.ts.
  */
-export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWebView({ path, backToPathFirst = false, onCanGoBackChange, onTitleChange }, ref) {
+export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWebView({ path, backToPathFirst = false, onCanGoBackChange, onTitleChange, subPage = false }, ref) {
   const webviewRef = useRef<WebView>(null);
+  const pageScript = subPage ? SUB_PAGE_SCRIPT + APP_MODE_SCRIPT : APP_MODE_SCRIPT;
   const navigation = useNavigation();
   const online = useOnline();
   const [source, setSource] = useState(() => ({ uri: startUrl(path) }));
@@ -279,8 +282,8 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
       ref={webviewRef}
       source={source}
       style={styles.container}
-      injectedJavaScriptBeforeContentLoaded={APP_MODE_SCRIPT}
-      injectedJavaScript={APP_MODE_SCRIPT}
+      injectedJavaScriptBeforeContentLoaded={pageScript}
+      injectedJavaScript={pageScript}
       applicationNameForUserAgent={APP_USER_AGENT}
       webviewDebuggingEnabled={__DEV__}
       sharedCookiesEnabled
@@ -308,7 +311,7 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
         setProgress(nativeEvent.progress);
         // Android may run the "before content" script too early (in the previous page): send it again until
         // this page says it runs. Once is usually enough; this used to be sent on every progress step.
-        if (!scriptRunning.current) webviewRef.current?.injectJavaScript(APP_MODE_SCRIPT);
+        if (!scriptRunning.current) webviewRef.current?.injectJavaScript(pageScript);
       }}
       onLoadEnd={() => {
         setRefreshing(false);
