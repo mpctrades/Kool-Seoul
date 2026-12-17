@@ -36,6 +36,25 @@ npx eas-cli@latest build -p android --profile preview   # APK, install from the 
 
 EAS project: https://expo.dev/accounts/mpctrades/projects/kool-seoul (package `com.koolseoul.app`).
 
+## iPhone
+
+```bash
+cd app
+npx expo run:ios            # iPhone simulator (Xcode needed; add --device for a connected iPhone)
+```
+
+Keep the repository **outside** Desktop and Documents when iCloud syncs them: iCloud marks the built files and code
+signing then fails ("resource fork, Finder information, or similar detritus not allowed").
+
+Differences from Android (all behind `Platform.OS === 'ios'`):
+- The notification permission is asked when a product is added to the wishlist, not at launch.
+- On the checkout page, a "Pay in Safari" bar opens the same checkout in a Safari sheet, in case Apple Pay or PayPal
+  does not work in the page (`checkout-in-safari.tsx`). It uses Shopify's cart link, because the checkout's own address
+  only works with the app's cookies. Not shown for "Buy it now".
+- koolseoul.com links open in the app (`src/app/+native-intent.ts`) once the website serves the Apple file.
+
+App Store steps and status: [`store/app-store-checklist.md`](store/app-store-checklist.md).
+
 ## Notifications
 
 - **Cart reminder** (works now, no account needed): when the cart has items, the app sets a reminder for 24 hours later (1 minute in preview test builds, 30 seconds in development). Changing the cart restarts the 24 hours; an empty cart or a finished order cancels it. It pops up on the screen; tapping it opens the Cart tab. Code: `app/src/lib/notifications.ts`, the cart report in `app/src/lib/app-mode.ts`.
