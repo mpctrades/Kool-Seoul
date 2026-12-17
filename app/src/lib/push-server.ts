@@ -179,6 +179,22 @@ async function syncWishlist(handles: string[], key: string) {
   }
 }
 
+// ---- Cart ---------------------------------------------------------------------------------------------
+// The cart token links an order paid in the app to this phone (order confirmed, shipped, delivered alerts).
+// No product title is sent: the cart reminder stays the one the app schedules on the phone.
+let lastCart = '';
+export function noteCart(cart: { token: string; itemCount: number; total: number; image: string | null }) {
+  if (cart.itemCount <= 0) return;
+  const key = `${cart.token}|${cart.itemCount}|${cart.total}`;
+  if (key === lastCart) return;
+  lastCart = key;
+  void ready()
+    .then((ok) => (ok ? call('PUT', '/api/cart', { ...cart, firstTitle: null }) : undefined))
+    .catch(() => {
+      lastCart = ''; // tried again at the next report
+    });
+}
+
 // ---- Opened alerts ----------------------------------------------------------------------------------
 export function noteOpened(notificationId: unknown) {
   if (typeof notificationId !== 'number' && !(typeof notificationId === 'string' && /^\d+$/.test(notificationId))) return;

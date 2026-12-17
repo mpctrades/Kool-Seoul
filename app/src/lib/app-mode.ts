@@ -48,7 +48,7 @@ export type PageMessage =
   /** Store page: whether the customer is signed in. */
   | { type: 'customer'; signedIn: boolean }
   /** Store page: what is in the cart (item count + a signature of its contents). */
-  | { type: 'cart'; count: number; sig: string }
+  | { type: 'cart'; count: number; sig: string; token?: string; total?: number; image?: string | null }
   /** The website's wishlist (product handles, kept by the theme in localStorage "mpcWishlist"). */
   | { type: 'wishlist'; handles: string[] }
   /** Signed customer identity from the theme (snippet ks-app-customer-link), for order alerts. */
@@ -72,7 +72,15 @@ export function parsePageMessage(data: string): PageMessage | null {
     case 'customer':
       return typeof m.signedIn === 'boolean' ? { type: 'customer', signedIn: m.signedIn } : null;
     case 'cart':
-      return typeof m.count === 'number' && typeof m.sig === 'string' ? { type: 'cart', count: m.count, sig: m.sig } : null;
+      if (typeof m.count !== 'number' || typeof m.sig !== 'string') return null;
+      return {
+        type: 'cart',
+        count: m.count,
+        sig: m.sig,
+        token: typeof m.token === 'string' && /^[A-Za-z0-9_-]{16,255}$/.test(m.token) ? m.token : undefined,
+        total: typeof m.total === 'number' && m.total >= 0 ? Math.round(m.total) : undefined,
+        image: typeof m.image === 'string' && /^https:\/\//.test(m.image) ? m.image.slice(0, 1000) : null,
+      };
     case 'customerLink':
       if (m.customerId == null) return { type: 'customerLink', customerId: null };
       return /^\d{1,20}$/.test(String(m.customerId)) && typeof m.ts === 'number' && typeof m.sig === 'string' && /^[0-9a-f]{64}$/.test(m.sig)
@@ -170,7 +178,11 @@ export const APP_MODE_SCRIPT = `
         .then(function (r) { return r.json(); })
         .then(function (c) {
           var sig = (c.token || '') + '|' + (c.items || []).map(function (i) { return i.key + 'x' + i.quantity; }).join(',');
-          post({ type: 'cart', count: c.item_count || 0, sig: sig });
+          var first = (c.items || [])[0];
+          var img = first && (first.featured_image && first.featured_image.url || first.image) || null;
+          if (img && img.indexOf('//') === 0) img = 'https:' + img;
+          post({ type: 'cart', count: c.item_count || 0, sig: sig, token: String(c.token || '').split('?')[0],
+            total: c.total_price || 0, image: img });
         })
         .catch(function () {});
     }, 400);

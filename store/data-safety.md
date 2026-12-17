@@ -3,7 +3,10 @@
 _Written 2026-12-10, checked against the app code (`app/src/`) and build config. Change this file, the
 privacy page and Play Console together._
 
-The Kool Seoul app has **no server of its own** and no analytics or ad SDK, but the shop's theme sends
+_Updated 2026-12-17: the app now registers with the Kool Seoul alerts server (`server/`,
+https://api.koolseoul.com, run by MPC Trades). See "Alerts server" below._
+
+The Kool Seoul app has no analytics or ad SDK, but the shop's theme sends
 visit statistics to MPC Trades' staff server (see the section about it below). It shows koolseoul.com in a
 WebView. Google counts what the shop's pages collect inside the app as collected by the app, so the shop's
 account, checkout and pixels are declared below.
@@ -17,8 +20,24 @@ account, checkout and pixels are declared below.
 | Phone language (English or Japanese pages) | Not sent beyond the page address (`/ja`) | Not collected |
 | `utm_source=app` on the first page | Shop analytics only, no identifier | Not collected |
 | Camera | The phone's own camera app, only when you tap "Take a photo" on the site | Not collected by the app |
-| Push token | None: OneSignal is not in the build until `oneSignalAppId` and `google-services.json` are set | Not collected (change if OneSignal is added: Device IDs, shared with OneSignal) |
-| SDKs in the build | Expo notifications (local cart reminder; Firebase messaging library included but no push token is requested), WebView, NetInfo. OneSignal is linked only once set up (`react-native.config.js`) | Nothing collected by these |
+| Push token, install id, wishlist, customer id, cart token | Sent to the alerts server (next section) | Collected (see below) |
+| SDKs in the build | Expo notifications (push token through Firebase Cloud Messaging, project `kool-seoul`; local cart reminder), WebView, NetInfo. No OneSignal | Firebase/Expo only deliver the alerts (service providers) |
+
+## Alerts server (api.koolseoul.com, `server/`)
+
+Collected by the developer (MPC Trades), **not shared**: Firebase Cloud Messaging and Expo's push service only
+deliver the messages, as service providers. Encrypted in transit (HTTPS). Deleted 12 months after the
+install's last launch (`server/src/retention.ts`); Shopify webhook payloads kept 30 days.
+
+| Data | Play data type | Purposes | Optional |
+|---|---|---|---|
+| Random install id, Expo push token | Device or other IDs | App functionality | No (the install id is always sent; the push token only after notifications are allowed) |
+| Wishlist products, prices, alerts opened | App activity → App interactions | App functionality | Yes (only with a wishlist) |
+| Shopify customer id (signed by the theme, when signed in) | Personal info → User IDs | App functionality | Yes |
+| Cart token, item count, total; then the order (number, items, total, delivery status) from Shopify webhooks, for app orders only | Financial info → Purchase history | App functionality | Yes (only when ordering) |
+| Language, time zone, country setting | Not a Play data type (phone settings, no location) | App functionality | No |
+
+No name, email, address or phone number reaches this server (protected customer data: Level 1 only).
 
 ## Shop pages in the app (Shopify)
 

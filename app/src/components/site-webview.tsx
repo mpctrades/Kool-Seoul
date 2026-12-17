@@ -11,7 +11,7 @@ import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
 import { usePageSkeleton } from '@/hooks/use-page-skeleton';
 import { noteSignedIn } from '@/lib/account';
-import { noteCustomerLink, noteWishlist } from '@/lib/push-server';
+import { noteCustomerLink, noteCart, noteWishlist } from '@/lib/push-server';
 import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, parsePageMessage, SUB_PAGE_SCRIPT } from '@/lib/app-mode';
 import { noteCartReport } from '@/lib/cart';
 import { t } from '@/lib/i18n';
@@ -251,6 +251,7 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
         break;
       case 'cart':
         noteCartReport(msg.count, msg.sig);
+        if (msg.token && msg.total !== undefined) noteCart({ token: msg.token, itemCount: msg.count, total: msg.total, image: msg.image ?? null });
         break;
       case 'wishlist':
         noteWishlist(msg.handles);
