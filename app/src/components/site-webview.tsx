@@ -16,6 +16,7 @@ import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, parsePageMessage } from '@
 import { noteCartReport } from '@/lib/cart';
 import { t } from '@/lib/i18n';
 import { decideLink, payingAfter } from '@/lib/links';
+import { noteWishlistSize } from '@/lib/notifications';
 import { isSiteUrl, isWebUrl, pageKey, siteUrl, startUrl } from '@/lib/site';
 
 /** No answer from the page to Back within this time (busy or still loading): the app goes back itself. */
@@ -251,6 +252,7 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
         break;
       case 'wishlist':
         noteWishlist(msg.handles);
+        void noteWishlistSize(msg.handles.length);
         break;
       case 'customerLink':
         noteCustomerLink(msg.customerId && msg.ts && msg.sig ? { customerId: msg.customerId, ts: msg.ts, sig: msg.sig } : null);

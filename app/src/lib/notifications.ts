@@ -81,7 +81,10 @@ export function openFromNotification(url: string | undefined) {
 
 let started = false;
 
-/** Once at launch: the pop-up channel, OneSignal, and the permission prompt (Android 13+ / iOS ask once). */
+/**
+ * Once at launch: the pop-up channel, OneSignal, and on Android the permission prompt (Android 13+ asks once).
+ * iPhone: no prompt at launch, see noteWishlistSize().
+ */
 export async function startNotifications() {
   if (started) return;
   started = true;
@@ -112,9 +115,31 @@ export async function startNotifications() {
     }
   }
   const current = await Notifications.getPermissionsAsync();
-  if (!current.granted && current.canAskAgain) await Notifications.requestPermissionsAsync();
+  if (Platform.OS !== 'ios' && !current.granted && current.canAskAgain) await Notifications.requestPermissionsAsync();
   // With the answer known: register this install, with a push token when notifications are allowed.
   void registerDevice();
+}
+
+let wishlistSize: number | null = null;
+
+/**
+ * iPhone only: ask for the notification permission when a product is added to the wishlist (iOS shows its prompt
+ * once, so not at launch). The first report only tells what the wishlist already was: not an addition.
+ */
+export async function noteWishlistSize(size: number) {
+  if (Platform.OS !== 'ios') return;
+  const added = wishlistSize !== null && size > wishlistSize;
+  wishlistSize = size;
+  if (!added) return;
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted || !current.canAskAgain) return;
+    const answer = await Notifications.requestPermissionsAsync();
+    // Register again, now with a push token.
+    if (answer.granted) void registerDevice();
+  } catch {
+    // Never let a notification problem affect shopping.
+  }
 }
 
 /** The site reports the cart (item count + a signature of its contents) after each page load and cart change. */
