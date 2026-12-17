@@ -3,10 +3,14 @@ import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { openFromNotification, startNotifications } from '@/lib/notifications';
 import { noteOpened } from '@/lib/push-server';
+
+// iPhone: a koolseoul.com link that starts the app opens over the tabs, so there is a way back (+native-intent.ts).
+export const unstable_settings = Platform.OS === 'ios' ? { anchor: '(tabs)' } : {};
 
 SplashScreen.preventAutoHideAsync();
 
@@ -14,7 +18,7 @@ export default function RootLayout() {
   useEffect(() => {
     // The first page draws behind it; a short splash is enough.
     const timer = setTimeout(() => SplashScreen.hideAsync(), 600);
-    // Notifications (and their permission prompt) once the first page is showing.
+    // Notifications (and on Android their permission prompt) once the first page is showing.
     const notifTimer = setTimeout(startNotifications, 2500);
     return () => {
       clearTimeout(timer);
