@@ -12,8 +12,8 @@ internal testing, then production. Written 2026-12-10, status updated 2026-12-16
 | Production build `.aab`, version 1.0.0 (versionCode 3): OneSignal left out, in-app privacy and delete-account rows | Dev | Done (11 Dec): `~/Documents/kool-seoul-builds/kool-seoul-play-11dec.aab` (use this one, not the 10 Dec file) |
 | Play policy check of the build: target API 36, 16 KB pages, permissions, no debug, in-app privacy policy and account deletion | Dev | Done (11 Dec) |
 | Live theme: change the add-to-cart script's `STORE_ID = 'mpc'` to `'ks'` (or remove it) | Theme / owner | **To do before release** (still live on 16 Dec) |
-| Publish `/pages/app-privacy` and `/pages/delete-account` on koolseoul.com (fill in company name/address first) | Owner | To do (both 404 on 16 Dec) |
-| Check Shopify → Settings → Customer events (pixels) and finish `data-safety.md` | Owner + dev | To do. Theme scripts sending to `staff.mapetitecoree.com` found and declared (16 Dec) |
+| Publish `/pages/app-privacy` and `/pages/delete-account` on koolseoul.com (fill in company name/address first) | Owner | Done (17 Dec): both live and visible; the deletion form posts to /contact |
+| Check Shopify → Settings → Customer events (pixels) and finish `data-safety.md` | Owner + dev | Done (17 Dec): 8 app pixels + 2 custom pixels active, declared in `data-safety.md` |
 | Japanese (ja-JP) listing text and release notes | Dev | Done (16 Dec): `listing.md`, `release-notes/1.0.0.json` |
 | Japanese screenshots (`graphics/screenshots/ja-JP/`) | Dev, on a phone set to Japanese | To do (optional: Play shows the English ones otherwise) |
 | Launch day: announcement texts, Google Play badge in the website footer | Dev / owner | Ready (16 Dec): `launch-announcement.md`, `theme/snippets/ks-app-badge.liquid` |
@@ -37,7 +37,7 @@ States) – en-US**, **App**, **Free**. Accept the declarations.
 
 | Section | Answer |
 |---|---|
-| Privacy policy | https://koolseoul.com/pages/app-privacy (publish it first: `privacy-policy-app.md`) |
+| Privacy policy | https://koolseoul.com/pages/app-privacy (live since 17 Dec: `privacy-policy-app.md`) |
 | App access | All functions usable without an account. Signing in only for orders. Nothing to give reviewers. |
 | Ads | No ads (no ad SDK in the app). |
 | Content rating | Questionnaire: shopping app, no violence, no gambling, users can buy physical goods. |

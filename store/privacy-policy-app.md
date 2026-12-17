@@ -6,7 +6,7 @@ Privacy policy. The shop's own policy (https://koolseoul.com/policies/privacy-po
 Facts come from `data-safety.md`; change both together.
 
 **Before publishing**: the company is filled in as the site footer shows it (MPC Trades, Seoul); add the full
-street address if you want it shown. Put the publishing date in "Last updated".
+street address if you want it shown. Published on 17 December 2026.
 
 ---
 
@@ -18,7 +18,8 @@ The Kool Seoul app (Android) shows our shop, koolseoul.com, with native tabs, a 
 
 - The app itself has no server and adds no tracking of its own. The shop pages it shows send visit
   statistics to our own server (staff.mapetitecoree.com, run by MPC Trades, which runs Kool Seoul): a random
-  visitor number, the pages you open, items added to the cart and orders placed, screen size and time zone.
+  visitor number, the pages and products you open, your searches in the shop, items added to the cart and
+  orders placed, screen size and time zone.
   No name or email is attached to them. We use them only to see how the shop is used.
 - **Search by photo**: when you choose this, the photo you pick is sent to our server to find the product.
 - **"Product not found" form**: if you fill it in, we keep your email and the product you asked for, to tell
@@ -36,8 +37,8 @@ The Kool Seoul app (Android) shows our shop, koolseoul.com, with native tabs, a 
 The account, wishlist, cart and checkout pages are our Shopify shop's own pages. What you type there (name,
 email, address, phone, payment) is handled as described in our privacy policy,
 https://koolseoul.com/policies/privacy-policy. Card details are entered in Shopify's checkout and never reach
-us. These pages use the same tools as the website (statistics, reviews, email marketing), also described in
-that policy.
+us. These pages use the same tools as the website (statistics, advertising with Meta and Google, reviews, email
+marketing, affiliate tracking), also described in that policy.
 
 **Notifications**: the cart reminder is created on your phone. You can turn notifications off in Android
 settings at any time.
@@ -47,4 +48,4 @@ account and its data, see https://koolseoul.com/pages/delete-account or write to
 
 **Contact**: contact@koolseoul.com · MPC Trades, Seoul, South Korea
 
-_Last updated: [date the page is published]_
+_Last updated: 17 December 2026_

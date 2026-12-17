@@ -28,19 +28,22 @@ account, checkout and pixels are declared below.
 | Financial info → Payment info, Purchase history | Yes (Shopify checkout; card data never reaches Kool Seoul) | Yes: Shopify and payment providers (PayPal) | App functionality | Yes (only when ordering) |
 | Personal info → User IDs | Yes (Shopify customer account) | No | Account management | Yes |
 
-## Shop pixels: TO CHECK before filling the form
+## Shop pixels (checked in Shopify admin → Settings → Customer events, 2026-12-17)
 
-Open Shopify admin → **Settings → Customer events** for Kool Seoul and list every active pixel (app pixels
-and custom pixels), with its consent mode. Seen in the page code on 2026-12-09: **Omnisend**, **Judge.me**,
-**GhostBlock**, Shopify's own analytics (`wpmLoader`). For Ma Petite Corée the same check led to these
-extra rows; use them if Kool Seoul's pixels are similar:
+Active: **Brevo PushOwl** (Optimized), **CartWatch** (Always on), **Facebook & Instagram** (web, Optimized),
+**Google & YouTube** (server + web, Optimized), **Judge.me Reviews** (Always on), **Omnisend Email Marketing
+& SMS** (Optimized), **Rivyo: Reviews & Loyalty** (Optimized), **UpPromote Affiliate** (Always on), and two
+custom pixels: **wetracked.io** (loads `pixel.wetracked.io`, a third-party ad-tracking service) and
+**MPC Trades — Signaux** (sends to `staff.mapetitecoree.com/api/mkt/collect`, see the next section).
+Disconnected: ChatGPT, TEST, TikTok. Because some pixels are "Always on", the rows below are **not optional**.
 
 | Data type | Collected | Shared | Purposes | Optional |
 |---|---|---|---|---|
-| App activity → App interactions | Yes | Yes (analytics and marketing partners) | Analytics, Advertising or marketing | No if any pixel is "Always on" |
-| App activity → In-app search history | Yes | Yes | Analytics, Advertising or marketing | Same |
-| Device or other IDs | Yes (pixel cookies) | Yes | Analytics, Advertising or marketing | Same |
-| Personal info → Email address | Yes | Yes (Omnisend) | Advertising or marketing | Yes |
+| App activity → App interactions | Yes | Yes (Meta, Google, wetracked.io, Omnisend, Brevo, UpPromote, review apps) | Analytics, Advertising or marketing | No |
+| App activity → In-app search history | Yes | Yes (same) | Analytics, Advertising or marketing | No |
+| Device or other IDs | Yes (pixel cookies, client id) | Yes (same) | Analytics, Advertising or marketing | No |
+| Financial info → Purchase history | Yes (checkout events) | Yes (Meta, Google, UpPromote) | Analytics, Advertising or marketing | No |
+| Personal info → Email address | Yes | Yes (Omnisend, Brevo) | Advertising or marketing | Yes |
 
 ## Theme scripts that send to MPC Trades' own server (`staff.mapetitecoree.com`)
 
@@ -52,6 +55,7 @@ server, so this is **collected by the developer, not shared**. Every row must be
 | Visitor log (`STORE='ks'`, `/api/visitor`) | Random visitor id (localStorage `_vsid`), page, page title, add-to-cart clicks, screen size, time zone | App activity → App interactions; Device or other IDs | Analytics |
 | Presence ping (`/api/presence`, every 25 s) | Random session id, shop | Device or other IDs | Analytics |
 | Add-to-cart log (`STORE_ID = 'mpc'`, `/api/atc`, `/api/atc-convert`) | Session id, product added, order id and total after checkout | App activity → App interactions; Financial info → Purchase history | Analytics |
+| Custom pixel "MPC Trades — Signaux" (`/api/mkt/collect`) | Shopify client id, searches (query, result count), products viewed and added to cart, checkout started/completed (value, currency, product ids). No email | App activity → App interactions, In-app search history; Device or other IDs; Financial info → Purchase history | Analytics |
 | Photo search (`/api/visual-search`) | The photo the user chooses, only when they use "Search by photo" | Photos and videos → Photos (not stored, if the server does not keep it: check) | App functionality |
 | "Product not found" form (`/api/brand-request`) | Email, product asked for, newsletter choice | Personal info → Email address | App functionality, Advertising or marketing (newsletter, only if ticked) |
 
