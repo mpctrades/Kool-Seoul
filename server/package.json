@@ -1,0 +1,38 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "Kool Seoul app server: Shopify webhooks, wishlist API, push alerts",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "migrate": "tsx src/migrate.ts",
+    "typecheck": "tsc",
+    "test": "tsx --test src/*.test.ts",
+    "webhooks": "tsx src/register-webhooks.ts",
+    "test-push": "tsx src/send-test.ts",
+    "kpop-sync": "tsx src/sync-kpop.ts",
+    "why": "tsx src/why.ts",
+    "send-stats": "tsx src/send-stats.ts",
+    "setup-metaobjects": "tsx src/setup-metaobjects.ts",
+    "e2e": "tsx src/e2e.ts",
+    "e2e-news": "tsx src/news-e2e.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@fastify/rate-limit": "^11.2.1",
+    "dotenv": "^18.0.5",
+    "expo-server-sdk": "^7.2.0",
+    "fastify": "^5.12.5",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

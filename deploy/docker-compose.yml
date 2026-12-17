@@ -1,0 +1,53 @@
+# Kool Seoul production on the VPS (/opt/ks-app, Compose project ks-app): database, app server and a Cloudflare Tunnel.
+# No port is opened on the VPS: Cloudflare forwards https://<API_HOSTNAME> to the server through the tunnel.
+# Usage (see deploy/README.md): cp .env.example .env, fill it in, then  docker compose -p ks-app up -d --build
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ks_app
+      POSTGRES_USER: ks
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ks -d ks_app"]
+      interval: 5s
+      retries: 10
+
+  server:
+    build: ../server
+    restart: unless-stopped
+    # Forwards SIGTERM and reaps child processes (npx → node).
+    init: true
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: "5" }
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://ks:${POSTGRES_PASSWORD}@db:5432/ks_app
+      PORT: "3000"
+      PUBLIC_URL: https://${API_HOSTNAME:?set API_HOSTNAME in .env}
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.9.3
+    restart: unless-stopped
+    depends_on:
+      - server
+    command: tunnel --no-autoupdate run
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+
+volumes:
+  db-data:

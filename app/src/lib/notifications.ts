@@ -1,6 +1,8 @@
 /**
  * Notifications:
  *  - Cart reminder (on the phone, no server): 24 h after the cart last changed, if it still has items.
+ *  - Alerts from the Kool Seoul notification server (push-server.ts): wishlist back in stock / price drops,
+ *    orders, new arrivals. Android channel "alerts", the one the server sends to.
  *  - Shop announcements (OneSignal): only when a OneSignal App ID is set (extra.oneSignalAppId, see app.config.js).
  * Both show as a pop-up on the screen; tapping one opens the right page in the app.
  */
@@ -14,6 +16,7 @@ import type { NotificationClickEvent } from 'react-native-onesignal';
 import { Brand } from '@/constants/brand';
 import { t } from '@/lib/i18n';
 import { openSitePage } from '@/lib/navigation';
+import { registerDevice } from '@/lib/push-server';
 import { isSiteUrl, isWebUrl, withoutLanguage } from '@/lib/site';
 
 const CHANNEL = 'cart';
@@ -52,6 +55,15 @@ Notifications.setNotificationHandler({
 /** Open a link from a notification inside the app: Cart and Home are tabs, other store pages open on their own screen. */
 export function openFromNotification(url: string | undefined) {
   if (!url) return;
+  // App screens named by the notification server: "app:/wishlist", "app:/orders/<id>".
+  if (url.startsWith('app:/')) {
+    const route = url.slice(4);
+    if (router.canDismiss()) router.dismissAll();
+    if (route.startsWith('/wishlist')) router.navigate('/wishlist');
+    else if (route.startsWith('/orders')) router.navigate('/account');
+    else router.navigate('/');
+    return;
+  }
   let path = url;
   if (isWebUrl(url)) {
     if (!isSiteUrl(url)) return;
@@ -80,6 +92,11 @@ export async function startNotifications() {
       importance: Notifications.AndroidImportance.HIGH,
       lightColor: Brand.pink,
     });
+    await Notifications.setNotificationChannelAsync('alerts', {
+      name: t('notif.alertsChannel'),
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: Brand.pink,
+    });
   }
   if (oneSignalAppId) {
     try {
@@ -96,6 +113,8 @@ export async function startNotifications() {
   }
   const current = await Notifications.getPermissionsAsync();
   if (!current.granted && current.canAskAgain) await Notifications.requestPermissionsAsync();
+  // With the answer known: register this install, with a push token when notifications are allowed.
+  void registerDevice();
 }
 
 /** The site reports the cart (item count + a signature of its contents) after each page load and cart change. */

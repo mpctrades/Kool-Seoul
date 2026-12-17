@@ -1,0 +1,2 @@
+# Secrets (tunnel token, database password, Shopify credentials)
+.env
