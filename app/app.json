@@ -70,6 +70,7 @@
         }
       ],
       "./plugins/with-camera-query",
+      "./plugins/with-scene-delegate",
       [
         "expo-notifications",
         {
