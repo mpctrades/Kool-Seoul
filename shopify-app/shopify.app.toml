@@ -1,0 +1,27 @@
+# Kool Seoul App Notifications (Dev Dashboard app). Mirrors version 1.0 and adds the
+# mandatory GDPR compliance webhooks, which can only be set from this file.
+# Live as version 1.2 (2026-12-17).
+# WARNING: the CLI cannot carry the dashboard's Privacy policy URL. After any
+# `shopify app deploy`, create a new version in the Dev Dashboard (it pre-fills
+# from the active one), set Privacy policy URL = https://koolseoul.com/pages/app-privacy,
+# and release it. Releasing needs the account owner's passkey.
+client_id = "ae1d93bddccfa77a89136e62095a1e10"
+name = "Kool Seoul App Notifications"
+application_url = "https://api.koolseoul.com"
+embedded = false
+
+[access_scopes]
+scopes = "read_products,read_inventory,read_orders,read_fulfillments"
+use_legacy_install_flow = false
+
+[auth]
+redirect_urls = []
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+  uri = "https://api.koolseoul.com/webhooks/shopify"
+
+[build]

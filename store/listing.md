@@ -3,7 +3,7 @@
 Play Console → Grow → Store presence → Main store listing. Default language **English (United States, en-US)**,
 the shop's main market (prices in USD), plus a **Japanese (ja-JP)** translation (Manage translations → Add your own
 translation text), because the app and the shop have Japanese pages. Limits: name 30, short description 80, full description 4000 characters.
-Only features the app has today are listed (no push announcements until OneSignal is set up).
+Only features the app has today are listed. Entered in Play Console on 2026-12-17 (with the alerts section).
 
 **App name** (10/30): Kool Seoul
 
@@ -15,6 +15,9 @@ Kool Seoul in your pocket: 3,700+ Korean skincare, makeup and K-pop products, pi
 
 🛍 Shop the way you like
 Browse by category or brand from the Shop tab, search by name, or search with a photo of the product. Find your K-skin routine in a few taps.
+
+🔔 Alerts that matter
+Get a notification when a product in your wishlist is back in stock or its price drops, when your order is confirmed, shipped and delivered, and when new products arrive. You can turn notifications off any time in Android settings.
 
 ♡ Wishlist
 Save the products you love and come back to them any time.
@@ -56,6 +59,9 @@ Kool Seoulがアプリになりました。ソウルから厳選した3,700点�
 
 🛍 好きな方法で探せる
 ショップタブからカテゴリーやブランドで探したり、商品名で検索したり、商品の写真で検索することもできます。あなたにぴったりの韓国スキンケアが数タップで見つかります。
+
+🔔 大切なお知らせ
+お気に入りの商品が再入荷したときや値下がりしたとき、ご注文の確定・発送・配達完了時、そして新商品の入荷時に通知が届きます。通知はAndroidの設定からいつでもオフにできます。
 
 ♡ お気に入り
 気になる商品を保存して、いつでも見返せます。

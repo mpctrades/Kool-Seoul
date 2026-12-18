@@ -18,9 +18,25 @@ const HIDDEN_IN_APP: string[] = [
   '.ks-sp-acts .ks-sp-sep',
 ];
 
-const APP_MODE_CSS = HIDDEN_IN_APP.length
-  ? HIDDEN_IN_APP.map((s) => `html.ks-app ${s}`).join(',') + '{display:none!important}'
-  : '';
+// Also hidden on pages opened over the tabs (Shop menu, links), where the app's own title bar with its back arrow
+// is above the page: the shipping bar and the big logo only push the content down there. The search bar and the
+// header icons stay (the header also holds the mini-cart, login and menu pop-ups, so it is not hidden as a whole).
+const HIDDEN_ON_SUB_PAGES: string[] = ['#shopify-section-ks11-bar', '#shopify-section-header .hdr-logo'];
+
+// Without the logo, the search bar and the header icons share one row. On phones the theme floats the search
+// bar under the icon row (position:absolute) and keeps 60px free for it below the header: both undone here.
+const SUB_PAGE_HEADER_CSS =
+  'html.ks-app-sub #shopify-section-header .hdr-open-search{position:static!important;top:auto!important;left:auto!important;right:auto!important}' +
+  'html.ks-app-sub #shopify-section-header .hdr-content{padding-bottom:0!important}';
+
+const APP_MODE_CSS =
+  (HIDDEN_IN_APP.length ? HIDDEN_IN_APP.map((s) => `html.ks-app ${s}`).join(',') + '{display:none!important}' : '') +
+  HIDDEN_ON_SUB_PAGES.map((s) => `html.ks-app-sub ${s}`).join(',') +
+  '{display:none!important}' +
+  SUB_PAGE_HEADER_CSS;
+
+/** Marks a page opened over the tabs (see HIDDEN_ON_SUB_PAGES). Runs before APP_MODE_SCRIPT. */
+export const SUB_PAGE_SCRIPT = `document.documentElement.classList.add('ks-app-sub');`;
 
 /**
  * Messages the page script below sends to the app (window.ReactNativeWebView.postMessage).
@@ -32,7 +48,7 @@ export type PageMessage =
   /** Store page: whether the customer is signed in. */
   | { type: 'customer'; signedIn: boolean }
   /** Store page: what is in the cart (item count + a signature of its contents). */
-  | { type: 'cart'; count: number; sig: string }
+  | { type: 'cart'; count: number; sig: string; token?: string; total?: number; image?: string | null }
   /** The website's wishlist (product handles, kept by the theme in localStorage "mpcWishlist"). */
   | { type: 'wishlist'; handles: string[] }
   /** Signed customer identity from the theme (snippet ks-app-customer-link), for order alerts. */
@@ -56,7 +72,15 @@ export function parsePageMessage(data: string): PageMessage | null {
     case 'customer':
       return typeof m.signedIn === 'boolean' ? { type: 'customer', signedIn: m.signedIn } : null;
     case 'cart':
-      return typeof m.count === 'number' && typeof m.sig === 'string' ? { type: 'cart', count: m.count, sig: m.sig } : null;
+      if (typeof m.count !== 'number' || typeof m.sig !== 'string') return null;
+      return {
+        type: 'cart',
+        count: m.count,
+        sig: m.sig,
+        token: typeof m.token === 'string' && /^[A-Za-z0-9_-]{16,255}$/.test(m.token) ? m.token : undefined,
+        total: typeof m.total === 'number' && m.total >= 0 ? Math.round(m.total) : undefined,
+        image: typeof m.image === 'string' && /^https:\/\//.test(m.image) ? m.image.slice(0, 1000) : null,
+      };
     case 'customerLink':
       if (m.customerId == null) return { type: 'customerLink', customerId: null };
       return /^\d{1,20}$/.test(String(m.customerId)) && typeof m.ts === 'number' && typeof m.sig === 'string' && /^[0-9a-f]{64}$/.test(m.sig)
@@ -154,7 +178,11 @@ export const APP_MODE_SCRIPT = `
         .then(function (r) { return r.json(); })
         .then(function (c) {
           var sig = (c.token || '') + '|' + (c.items || []).map(function (i) { return i.key + 'x' + i.quantity; }).join(',');
-          post({ type: 'cart', count: c.item_count || 0, sig: sig });
+          var first = (c.items || [])[0];
+          var img = first && (first.featured_image && first.featured_image.url || first.image) || null;
+          if (img && img.indexOf('//') === 0) img = 'https:' + img;
+          post({ type: 'cart', count: c.item_count || 0, sig: sig, token: String(c.token || '').split('?')[0],
+            total: c.total_price || 0, image: img });
         })
         .catch(function () {});
     }, 400);

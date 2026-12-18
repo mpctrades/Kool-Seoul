@@ -120,10 +120,20 @@ function loadSeen(): Record<string, Seen> {
 let lastSent = '';
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+// The wishlist as pages last reported it: the Wishlist tab reloads only when it changed (web-tab.tsx).
+let seenKey: string | undefined;
+let version = 0;
+/** Goes up each time a page reports a different wishlist. */
+export function wishlistVersion() {
+  return version;
+}
+
 /** The site reported its wishlist (after each page load and change). Sent to the server shortly after. */
 export function noteWishlist(handles: string[]) {
   const list = [...new Set(handles.filter((h) => /^[a-z0-9][a-z0-9-]{0,254}$/i.test(h)))].slice(0, 200);
   const key = list.join(',');
+  if (seenKey !== undefined && key !== seenKey) version++;
+  seenKey = key;
   if (key === lastSent) return;
   clearTimeout(timer);
   timer = setTimeout(() => void syncWishlist(list, key), 1500);
@@ -167,6 +177,22 @@ async function syncWishlist(handles: string[], key: string) {
   } catch {
     // Tried again at the next report.
   }
+}
+
+// ---- Cart ---------------------------------------------------------------------------------------------
+// The cart token links an order paid in the app to this phone (order confirmed, shipped, delivered alerts).
+// No product title is sent: the cart reminder stays the one the app schedules on the phone.
+let lastCart = '';
+export function noteCart(cart: { token: string; itemCount: number; total: number; image: string | null }) {
+  if (cart.itemCount <= 0) return;
+  const key = `${cart.token}|${cart.itemCount}|${cart.total}`;
+  if (key === lastCart) return;
+  lastCart = key;
+  void ready()
+    .then((ok) => (ok ? call('PUT', '/api/cart', { ...cart, firstTitle: null }) : undefined))
+    .catch(() => {
+      lastCart = ''; // tried again at the next report
+    });
 }
 
 // ---- Opened alerts ----------------------------------------------------------------------------------
