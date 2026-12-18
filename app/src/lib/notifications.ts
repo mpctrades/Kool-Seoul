@@ -10,7 +10,7 @@ import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import type { NotificationClickEvent } from 'react-native-onesignal';
 
 import { Brand } from '@/constants/brand';
@@ -139,6 +139,33 @@ export async function noteWishlistSize(size: number) {
     if (answer.granted) void registerDevice();
   } catch {
     // Never let a notification problem affect shopping.
+  }
+}
+
+/** Whether alerts can show: 'on', 'ask' (the phone can still show its prompt) or 'settings' (only in Settings). */
+export async function notificationState(): Promise<'on' | 'ask' | 'settings'> {
+  try {
+    const p = await Notifications.getPermissionsAsync();
+    return p.granted ? 'on' : p.canAskAgain ? 'ask' : 'settings';
+  } catch {
+    return 'on'; // unknown: say nothing
+  }
+}
+
+/** "Turn on" on the Wishlist tab: the phone's prompt if it can still show, else the app's page in Settings. */
+export async function turnOnNotifications(): Promise<boolean> {
+  try {
+    const p = await Notifications.getPermissionsAsync();
+    if (p.granted) return true;
+    if (!p.canAskAgain) {
+      await Linking.openSettings();
+      return false;
+    }
+    const answer = await Notifications.requestPermissionsAsync();
+    if (answer.granted) void registerDevice();
+    return answer.granted;
+  } catch {
+    return false;
   }
 }
 

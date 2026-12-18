@@ -5,7 +5,7 @@ Android/iOS app that shows https://koolseoul.com, built the same way as the Ma P
 
 ## What it does now
 
-- Bottom tabs: **Home** (`/`), **Shop** (native category/brand menu), **Wishlist** (`/pages/wishlist`),
+- Bottom tabs: **Home** (`/`), **Shop** (native category/brand menu), **Wishlist** (`/pages/wishlist`; native on iPhone, see below),
   **Cart** (`/cart`), **Account** (`/pages/my-account`). Tapping a tab again goes back to its first page.
 - Japanese phones open the `/ja` pages, others English. App labels are in English and Japanese.
 - Android Back first closes the website's open pop-up (search by photo, wishlist sign-in…), then goes back in the
@@ -48,6 +48,12 @@ signing then fails ("resource fork, Finder information, or similar detritus not 
 
 Differences from Android (all behind `Platform.OS === 'ios'`):
 - The notification permission is asked when a product is added to the wishlist, not at launch.
+- Wishlist tab is native (`app/src/components/native-wishlist.tsx`, `app/src/lib/wishlist.ts`; Android unchanged): the products saved with the
+  website's heart, newest first, with picture, brand, price, sale / price dropped / sold out, pull to refresh, and a
+  "Turn on" banner when notifications are off. The website stays the source of truth (theme localStorage
+  `mpcWishlist`, reported by every store page); the app keeps the last report on the phone for launch and offline.
+  The heart removes a product: written into the website's localStorage through an open store page, and the theme's
+  own account sync removes it from the customer's account at the next store page load.
 - On the checkout page, a "Pay in Safari" bar opens the same checkout in a Safari sheet, in case Apple Pay or PayPal
   does not work in the page (`checkout-in-safari.tsx`). It uses Shopify's cart link, because the checkout's own address
   only works with the app's cookies. Not shown for "Buy it now".

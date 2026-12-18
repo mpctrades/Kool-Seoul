@@ -10,7 +10,7 @@ The iPhone version of [`play-console-checklist.md`](play-console-checklist.md). 
 | iOS settings in `app.json` and `eas.json` | iOS dev | Done (17 Dec), 3 placeholders to fill in (section 1) |
 | First look at the app on iPhone screens, SE to Pro Max (section 7) | iOS dev | **To do**: it builds for the simulator, but has not been seen running yet |
 | Which Apple Developer account (MPC Trades' existing one, or a new one) | Arthur | **To decide first**: nothing below can start without it |
-| **Native features for guideline 4.2** (section 5) | iOS dev + Arthur | **To decide**: the wishlist, K-pop, notification centre and alert settings screens are not built |
+| **Native features for guideline 4.2** (section 5) | iOS dev + Arthur | **To decide**: native Wishlist built (18 Dec); K-pop, notification centre and alert settings screens are not built |
 | **Tracking permission** for the shop's ad pixels (section 3) | Arthur + theme | **To decide before the privacy answers** |
 | Privacy page: add iPhone, the alert server and push tokens (section 3) | Owner | **To do before submitting** |
 | Push key (APNs), `apple-app-site-association` file (sections 1 and 2) | Account admin, theme/hosting | To do |
@@ -164,8 +164,7 @@ parts first: Shop menu, cart badge, a notification; then product and home. Check
 
 Apple refuses apps that are a repackaged website. **What is native today**: the tab bar with cart badge, the Shop menu,
 the cart reminder notification, alerts from the server (back in stock, price drop, orders), the offline and error
-screens, loading placeholders, the Safari checkout sheet. **What the project brief requires and is not built**: native
-Wishlist (a web page today), K-pop space with followed artists, notification centre, alert settings, order tracking.
+screens, loading placeholders, the Safari checkout sheet, the Wishlist tab (native list, 18 Dec). **What the project brief requires and is not built**: K-pop space with followed artists, notification centre, alert settings, order tracking.
 Submitting without them is a real risk of refusal. The server already has the API for the wishlist, notification centre
 and alert settings (`server/README.md`).
 

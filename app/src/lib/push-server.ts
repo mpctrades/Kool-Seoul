@@ -117,6 +117,11 @@ function loadSeen(): Record<string, Seen> {
   }
 }
 
+/** The product's price when it was put on the wishlist (as first seen by the app), for "price dropped". */
+export function priceWhenAdded(handle: string): number | undefined {
+  return loadSeen()[handle]?.priceAdded;
+}
+
 let lastSent = '';
 let timer: ReturnType<typeof setTimeout> | undefined;
 

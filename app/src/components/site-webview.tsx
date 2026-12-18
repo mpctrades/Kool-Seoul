@@ -19,6 +19,7 @@ import { t } from '@/lib/i18n';
 import { decideLink, payingAfter } from '@/lib/links';
 import { noteWishlistSize } from '@/lib/notifications';
 import { isSiteUrl, isWebUrl, pageKey, siteUrl, startUrl } from '@/lib/site';
+import { noteWishlistReport, registerWishlistPage } from '@/lib/wishlist';
 
 /** No answer from the page to Back within this time (busy or still loading): the app goes back itself. */
 const BACK_ANSWER_MS = 600;
@@ -108,6 +109,15 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
     reload,
     url: () => currentUrl.current,
   }));
+
+  // iPhone: a removal made on the native Wishlist tab is written into the website through an open store page.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    return registerWishlistPage({
+      url: () => currentUrl.current,
+      run: (js) => webviewRef.current?.injectJavaScript(js),
+    });
+  }, []);
 
   // ---- Android Back ----------------------------------------------------------------------------------
   // Order: close the page's pop-up (photo search, wishlist sign-in…), then go back in the website, then
@@ -257,6 +267,8 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
       case 'wishlist':
         noteWishlist(msg.handles);
         void noteWishlistSize(msg.handles.length);
+        // iPhone: the native Wishlist tab's copy of the list.
+        if (Platform.OS === 'ios') noteWishlistReport(msg.handles, e.nativeEvent.url, (js) => webviewRef.current?.injectJavaScript(js));
         break;
       case 'customerLink':
         noteCustomerLink(msg.customerId && msg.ts && msg.sig ? { customerId: msg.customerId, ts: msg.ts, sig: msg.sig } : null);
