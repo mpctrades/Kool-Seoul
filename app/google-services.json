@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "928591401499",
+    "project_id": "kool-seoul",
+    "storage_bucket": "kool-seoul.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:928591401499:android:8fdc4d62f1da5b69a39ebe",
+        "android_client_info": {
+          "package_name": "com.koolseoul.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAt2Ftua2d_Gun9kvDU65fJd-dNXbzA4ug"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

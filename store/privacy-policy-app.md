@@ -16,7 +16,20 @@ The Kool Seoul app (Android) shows our shop, koolseoul.com, with native tabs, a 
 
 **What the app keeps**
 
-- The app itself has no server and adds no tracking of its own. The shop pages it shows send visit
+- **Alerts server** (api.koolseoul.com, run by MPC Trades): to send you alerts, the app registers with our
+  server. It sends a random install number made by the app, the notification address of your phone (a push
+  token from Google Firebase, through Expo's push service), the app language, your phone's time zone and
+  country setting, and:
+  - the products in your wishlist and their prices, for "back in stock" and "price drop" alerts;
+  - when you are signed in, your shop customer number (signed by the shop), and the cart you pay in the app, so
+    we can tell you when your order is confirmed, shipped and delivered. Shopify then sends our server that
+    order's number, items, total and delivery status;
+  - which alerts you opened.
+
+  No name, email, address or phone number is sent to this server. An install the app has not opened for 12
+  months is deleted with all its data. We use this only to send your alerts and show your orders in the app;
+  it is not used for advertising and not sold.
+- The app adds no tracking of its own. The shop pages it shows send visit
   statistics to our own server (staff.mapetitecoree.com, run by MPC Trades, which runs Kool Seoul): a random
   visitor number, the pages and products you open, your searches in the shop, items added to the cart and
   orders placed, screen size and time zone.
@@ -40,10 +53,12 @@ https://koolseoul.com/policies/privacy-policy. Card details are entered in Shopi
 us. These pages use the same tools as the website (statistics, advertising with Meta and Google, reviews, email
 marketing, affiliate tracking), also described in that policy.
 
-**Notifications**: the cart reminder is created on your phone. You can turn notifications off in Android
-settings at any time.
+**Notifications**: the app sends alerts about your wishlist (back in stock, price drop), your orders
+(confirmed, shipped, delivered), new arrivals and shop news. The cart reminder is created on your phone. You can
+turn notifications off in Android settings at any time; the app then stops receiving them.
 
-**Deleting your data**: uninstalling the app erases everything it kept on the phone. To delete your shop
+**Deleting your data**: uninstalling the app erases everything it kept on the phone; our alerts server deletes
+that install's data 12 months after its last use, or straight away if you ask at contact@koolseoul.com. To delete your shop
 account and its data, see https://koolseoul.com/pages/delete-account or write to contact@koolseoul.com.
 
 **Contact**: contact@koolseoul.com · MPC Trades, Seoul, South Korea

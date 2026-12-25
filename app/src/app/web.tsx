@@ -40,7 +40,7 @@ export default function WebScreen() {
           ...(Platform.OS === 'ios' && { headerBackButtonDisplayMode: 'minimal' as const, gestureEnabled: !canGoBack }),
         }}
       />
-      <SiteWebView ref={webview} path={safePath} onCanGoBackChange={setCanGoBack} onTitleChange={setPageTitle} />
+      <SiteWebView ref={webview} path={safePath} onCanGoBackChange={setCanGoBack} onTitleChange={setPageTitle} subPage />
     </SafeAreaView>
   );
 }
