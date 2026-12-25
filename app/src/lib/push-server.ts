@@ -14,7 +14,25 @@ import { Platform } from 'react-native';
 import { SITE_URL } from '@/constants/brand';
 import { language } from '@/lib/i18n';
 
-const API: string = (Constants.expoConfig?.extra?.pushApi as string | undefined) || 'https://api.koolseoul.com';
+/**
+ * Development builds only: a test server on the developer's Mac instead of the live one, set in app/.env.local
+ * (never committed) as EXPO_PUBLIC_DEV_PUSH_API=http://localhost:3999, then a full reload. Only local addresses are
+ * accepted. Store and preview builds are not development builds (__DEV__ is false): they always use the live server.
+ */
+const LOCAL_SERVER = /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(:\d{1,5})?$/;
+function devServer(): string | undefined {
+  if (!__DEV__) return undefined;
+  const url = process.env.EXPO_PUBLIC_DEV_PUSH_API?.trim().replace(/\/$/, '');
+  if (!url) return undefined;
+  if (!LOCAL_SERVER.test(url)) {
+    console.warn(`EXPO_PUBLIC_DEV_PUSH_API ignored (not a local address): ${url}`);
+    return undefined;
+  }
+  console.warn(`Development build: alerts server is ${url}, not the live one`);
+  return url;
+}
+
+const API: string = devServer() || (Constants.expoConfig?.extra?.pushApi as string | undefined) || 'https://api.koolseoul.com';
 const PROJECT_ID: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
 
 // ---- Install id: random, kept on the phone, erased with the app. -------------------------------------

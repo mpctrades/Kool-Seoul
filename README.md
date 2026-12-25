@@ -59,6 +59,12 @@ Differences from Android (all behind `Platform.OS === 'ios'`):
   only works with the app's cookies. Not shown for "Buy it now".
 - koolseoul.com links open in the app (`src/app/+native-intent.ts`) once the website serves the Apple file.
 
+Test against the alerts server on this Mac (development builds only; store and preview builds always use
+`api.koolseoul.com`): start it on the local `ks_app_dev` database with `PUSH_DRY_RUN=1` (see `server/README.md`), put
+`EXPO_PUBLIC_DEV_PUSH_API=http://localhost:3999` in `app/.env.local` (git-ignored, never committed), then
+`npx expo run:ios`. A yellow "Development build: alerts server is …" warning confirms it. Only `localhost` and local
+network addresses are accepted.
+
 App Store steps and status: [`store/app-store-checklist.md`](store/app-store-checklist.md).
 
 ## Notifications
