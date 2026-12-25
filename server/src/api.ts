@@ -4,6 +4,7 @@ import { saveCart, type CartSnapshot } from './carts';
 import { appSecret, verifyCustomerLink } from './customer-link';
 import { pool, transaction } from './db';
 import { concertCity, kpopRoutes, UPCOMING } from './kpop-api';
+import { CENTRE_FILTER, VISIBLE_IN_CENTRE } from './notification-centre';
 import { orderRoutes } from './orders-api';
 import { FAMILY_FOR_KIND, PREF_KEYS, prefsOf, type Kind, type Prefs } from './preferences';
 import { deleteOrphanCustomer } from './retention';
@@ -284,12 +285,15 @@ export async function apiRoutes(app: FastifyInstance) {
 
   /** Notification centre: everything created for this device, newest first. */
   app.get('/api/notifications', async (req) => {
+    // Only what the centre may show (src/notification-centre.ts): order alerts of the signed-in account only.
     const { rows } = await pool.query(
-      `SELECT id, kind, title, body, image, data, read_at, created_at FROM notifications
-       WHERE device_id = $1 ORDER BY created_at DESC LIMIT 100`,
+      `SELECT n.id, n.kind, n.title, n.body, n.image, n.data, n.read_at, n.created_at
+       FROM notifications n JOIN devices d ON d.id = n.device_id
+       WHERE n.device_id = $1 AND ${VISIBLE_IN_CENTRE} ORDER BY n.created_at DESC LIMIT 100`,
       [req.deviceId],
     );
     return {
+      filter: CENTRE_FILTER,
       notifications: rows.map((r) => ({
         id: r.id,
         kind: r.kind,
@@ -333,9 +337,11 @@ export async function apiRoutes(app: FastifyInstance) {
     },
     async (req, reply) => {
       const ids = req.body?.ids;
+      // Same filter as the list: what the customer cannot see is not marked read either.
       await pool.query(
-        `UPDATE notifications SET read_at = now()
-         WHERE device_id = $1 AND read_at IS NULL AND ($2::bigint[] IS NULL OR id = ANY($2))`,
+        `UPDATE notifications n SET read_at = now() FROM devices d
+         WHERE d.id = n.device_id AND n.device_id = $1 AND n.read_at IS NULL AND ($2::bigint[] IS NULL OR n.id = ANY($2))
+           AND ${VISIBLE_IN_CENTRE}`,
         [req.deviceId, ids ?? null],
       );
       return reply.code(204).send();
