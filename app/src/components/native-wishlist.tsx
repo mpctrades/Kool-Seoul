@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Notifications from 'expo-notifications';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
+import { loadAlerts, useUnreadCount } from '@/lib/alerts';
 import { t } from '@/lib/i18n';
 import { openSitePage } from '@/lib/navigation';
 import { notificationState, turnOnNotifications } from '@/lib/notifications';
@@ -87,13 +89,21 @@ export function NativeWishlist() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online]);
 
-  // Whether alerts are on: when the tab shows, and when coming back from Settings.
-  const checkAlerts = useCallback(() => void notificationState().then(setAlerts), []);
+  // Whether alerts are on, and the bell's unread count: when the tab shows, and when coming back to the app.
+  const checkAlerts = useCallback(() => {
+    void notificationState().then(setAlerts);
+    void loadAlerts();
+  }, []);
   useFocusEffect(checkAlerts);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && checkAlerts());
     return () => sub.remove();
   }, [checkAlerts]);
+  // An alert arrived while the app is open: the bell counts it.
+  useEffect(() => {
+    const sub = Notifications.addNotificationReceivedListener(() => void loadAlerts());
+    return () => sub.remove();
+  }, []);
 
   // Tapping the tab again: back to the top.
   useEffect(() => {
@@ -116,12 +126,15 @@ export function NativeWishlist() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <StatusBar style="dark" />
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
-          {t('wishlist.title')}
-        </Text>
-        {handles.length > 0 && (
-          <Text style={styles.count}>{handles.length === 1 ? t('wishlist.count1') : t('wishlist.countN', { n: handles.length })}</Text>
-        )}
+        <View style={styles.headerTitle}>
+          <Text style={styles.title} accessibilityRole="header">
+            {t('wishlist.title')}
+          </Text>
+          {handles.length > 0 && (
+            <Text style={styles.count}>{handles.length === 1 ? t('wishlist.count1') : t('wishlist.countN', { n: handles.length })}</Text>
+          )}
+        </View>
+        <Bell />
       </View>
       <FlatList
         ref={list}
@@ -227,6 +240,29 @@ function ProductRow({ handle, row, currency }: { handle: string; row: Row; curre
   );
 }
 
+/** Opens the notification centre; the pink number is the unread alerts. */
+function Bell() {
+  const unread = useUnreadCount();
+  return (
+    <Pressable
+      onPress={() => router.push('/notifications')}
+      hitSlop={12}
+      style={({ pressed }) => [styles.bell, pressed && { opacity: 0.6 }]}
+      accessibilityRole="button"
+      accessibilityLabel={unread ? t('centre.openUnread', { n: unread }) : t('centre.open')}
+    >
+      <Ionicons name="notifications-outline" size={24} color={Brand.ink} />
+      {unread > 0 && (
+        <View style={styles.bellBadge}>
+          <Text style={styles.bellBadgeText} maxFontSizeMultiplier={1.3}>
+            {unread > 99 ? '99+' : unread}
+          </Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 function Badge({ text, kind }: { text: string; kind: 'pink' | 'muted' }) {
   return (
     <View style={[styles.badge, kind === 'pink' ? { backgroundColor: Brand.pinkBg } : { backgroundColor: Brand.surface }]}>
@@ -261,7 +297,11 @@ function Empty() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.white },
-  header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },
+  headerTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 10, flexShrink: 1 },
+  bell: { padding: 4 },
+  bellBadge: { position: 'absolute', top: -2, right: -4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: Brand.pink, alignItems: 'center', justifyContent: 'center' },
+  bellBadgeText: { color: Brand.white, fontSize: 10, fontWeight: '700' },
   title: { fontSize: 22, fontWeight: '800', color: Brand.ink },
   count: { fontSize: 14, fontWeight: '600', color: Brand.muted },
   content: { paddingHorizontal: 16, paddingBottom: 32 },

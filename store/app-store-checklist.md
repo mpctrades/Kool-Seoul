@@ -10,7 +10,8 @@ The iPhone version of [`play-console-checklist.md`](play-console-checklist.md). 
 | iOS settings in `app.json` and `eas.json` | iOS dev | Done (17 Dec), 3 placeholders to fill in (section 1) |
 | First look at the app on iPhone screens, SE to Pro Max (section 7) | iOS dev | **To do**: it builds for the simulator, but has not been seen running yet |
 | Which Apple Developer account (MPC Trades' existing one, or a new one) | Arthur | **To decide first**: nothing below can start without it |
-| **Native features for guideline 4.2** (section 5) | iOS dev + Arthur | **To decide**: native Wishlist built (18 Dec); K-pop, notification centre and alert settings screens are not built |
+| **Native features for guideline 4.2** (section 5) | iOS dev + Arthur | **To decide**: native Wishlist built (18 Dec); notification centre and alert settings built (25 Dec, not yet seen on the simulator, need the server change live); K-pop and order tracking not built |
+| **Order alerts reach the phone, not the account** (section 3) | Arthur + server | **Known privacy problem, to decide before submitting** (Android and iPhone) |
 | **Tracking permission** for the shop's ad pixels (section 3) | Arthur + theme | **To decide before the privacy answers** |
 | Privacy page: add iPhone, the alert server and push tokens (section 3) | Owner | **To do before submitting** |
 | Push key (APNs), `apple-app-site-association` file (sections 1 and 2) | Account admin, theme/hosting | To do |
@@ -117,6 +118,19 @@ Data collected by the shop's pages counts as collected by the app. From `data-sa
 - Not collected: precise location, contacts, health, browsing outside the shop, crash data (no crash reporting yet).
 - Privacy manifest (`PrivacyInfo.xcprivacy`): added to the build by Expo.
 
+### Known privacy problem: order alerts go to the phone, not the account (Android and iPhone)
+
+**To decide before submitting.** The server links an app order to the phone it was paid from (its cart), not to the
+shop account. So when a customer signs out and someone else uses the app on that phone (a shared or passed-on phone),
+the pushes about the first customer's order ("shipped", "out for delivery", "delivered", with the order number and a
+product picture) still arrive on that phone. This is how it already works on Android today.
+
+The notification centre is not affected: since 25 Dec (server migration `019_order_alert_account.sql`) it shows order
+alerts only while the account that placed the order is signed in on the phone, and never guest orders. Only the pushes
+themselves are left. Ways to fix, for the server: send order pushes only while the order's account is still signed in
+on that phone (a guest order would then get none), or leave out the order number and picture from the push text.
+Mention whichever is chosen in the privacy page and the App Privacy answers.
+
 ### Account deletion (guideline 5.1.1(v))
 
 In the app: **Shop tab → More → Delete my account**, which opens the request form. Apple accepts finishing on the
@@ -164,7 +178,9 @@ parts first: Shop menu, cart badge, a notification; then product and home. Check
 
 Apple refuses apps that are a repackaged website. **What is native today**: the tab bar with cart badge, the Shop menu,
 the cart reminder notification, alerts from the server (back in stock, price drop, orders), the offline and error
-screens, loading placeholders, the Safari checkout sheet, the Wishlist tab (native list, 18 Dec). **What the project brief requires and is not built**: K-pop space with followed artists, notification centre, alert settings, order tracking.
+screens, loading placeholders, the Safari checkout sheet, the Wishlist tab (native list, 18 Dec), the notification centre
+(bell on the Wishlist tab) and alert settings (also in Shop → More), built 25 Dec. **What the project brief requires and
+is not built**: K-pop space with followed artists, order tracking.
 Submitting without them is a real risk of refusal. The server already has the API for the wishlist, notification centre
 and alert settings (`server/README.md`).
 

@@ -62,7 +62,30 @@ let customer: CustomerLink | null | undefined;
 export function noteCustomerLink(link: CustomerLink | null) {
   const changed = (customer?.customerId ?? null) !== (link?.customerId ?? null) || customer === undefined;
   customer = link;
-  if (changed) void registerDevice();
+  if (!changed) return;
+  const done = registerDevice();
+  for (const listener of accountListeners) listener(link?.customerId ?? null, done);
+}
+
+/**
+ * The shop account linked to this phone: its id, null when signed out, undefined until a store page has said
+ * (the server then has no account linked either: each registration sends the current one).
+ */
+export function currentCustomerId(): string | null | undefined {
+  return customer === undefined ? undefined : (customer?.customerId ?? null);
+}
+
+type AccountListener = (customerId: string | null, registered: Promise<boolean>) => void;
+const accountListeners = new Set<AccountListener>();
+/**
+ * Called when a store page reports another account than before (sign-in, sign-out, other person), with the
+ * registration that tells the server. Returns the unsubscribe function.
+ */
+export function onAccountChange(listener: AccountListener) {
+  accountListeners.add(listener);
+  return () => {
+    accountListeners.delete(listener);
+  };
 }
 
 async function pushToken(): Promise<string | undefined> {
@@ -102,6 +125,15 @@ export function registerDevice(): Promise<boolean> {
 
 async function ready() {
   return (await (registered ?? registerDevice())) || (await registerDevice());
+}
+
+/**
+ * A call to the server for the app's own screens (notification centre, alert settings), once this install is
+ * registered. Unlike the background calls above, it throws on failure so the screen can say so.
+ */
+export async function callServer<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T> {
+  if (!(await ready())) throw new Error('not registered');
+  return (await call(method, path, body)) as T;
 }
 
 // ---- Wishlist ---------------------------------------------------------------------------------------

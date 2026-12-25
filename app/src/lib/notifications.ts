@@ -40,6 +40,34 @@ function setRemindedCart(signature: string) {
   } catch {}
 }
 
+// iPhone: the "Cart reminder" switch in Alert settings (app/alert-settings.tsx). The reminder is scheduled on the
+// phone, so the switch is kept on the phone too (and on the server, which has the same setting). Android has no
+// switch: its reminder always works as before.
+const cartReminderOffFile = new File(Paths.document, 'cart-reminder-off.txt');
+function cartReminderOff() {
+  if (Platform.OS !== 'ios') return false;
+  try {
+    return cartReminderOffFile.exists;
+  } catch {
+    return false;
+  }
+}
+
+/** iPhone: turn the phone's own cart reminder on or off. Off also cancels a reminder already waiting. */
+export async function setCartReminderEnabled(on: boolean) {
+  if (Platform.OS !== 'ios' || on === !cartReminderOff()) return;
+  try {
+    if (on) cartReminderOffFile.delete();
+    else cartReminderOffFile.write('off');
+  } catch {}
+  if (on) return; // set again at the next cart report
+  try {
+    await Notifications.cancelScheduledNotificationAsync(CART_REMINDER);
+  } catch {}
+  // Not "reminded": turned on again later, the next cart report sets a new reminder.
+  setRemindedCart('');
+}
+
 const oneSignalAppId: string | undefined = Constants.expoConfig?.extra?.oneSignalAppId || undefined;
 
 // Shown even while the app is open.
@@ -179,6 +207,11 @@ export async function noteCart(count: number, signature: string) {
       // A reminder already shown no longer fits an empty cart: take it off the phone's list too.
       await Notifications.dismissNotificationAsync(CART_REMINDER);
       setRemindedCart('');
+      return;
+    }
+    // iPhone, "Cart reminder" switched off: none is set.
+    if (cartReminderOff()) {
+      if (existing) await Notifications.cancelScheduledNotificationAsync(CART_REMINDER);
       return;
     }
     // Same cart as the reminder already waiting (keep its time), or already reminded once.
