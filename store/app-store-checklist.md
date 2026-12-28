@@ -140,7 +140,7 @@ web, but may object to a request handled by hand within 30 days. Say in the revi
 
 | Permission | When |
 |---|---|
-| Notifications | When a product is added to the wishlist for the first time, never at launch |
+| Notifications | After a screen that explains alerts, at the first wishlist item or first followed artist, never at launch |
 | Camera | When the customer chooses "Take a photo" in the shop's photo search |
 
 No Face ID or barcode scanner in the app, so neither is declared. Photos: iOS's own picker, no permission needed.
@@ -230,7 +230,7 @@ question for every build. Review this if the app ever adds its own encryption.
    - [ ] Tabs, Shop menu, page header with its back arrow, offline screen, placeholders: nothing cut off or under the
          Dynamic Island / home indicator, on an SE and a Pro Max.
    - [ ] First launch: no permission prompt. First launch in airplane mode: offline screen, no crash.
-   - [ ] First heart on a product: the notification prompt appears. Refuse it: everything still works.
+   - [ ] First heart on a product, and first followed artist: the screen that explains alerts appears. "Not now": the item or artist stays saved. "Continue": the notification prompt appears. Refuse it: everything still works.
    - [ ] Push from https://expo.dev/notifications with data `{"path":"/products/<handle>"}`: opens the product with the
          app closed, in the background and open. Also `{"path":"app:/wishlist"}` and `{"url":"/cart"}`.
    - [ ] Cart left for 24 h: the reminder opens the Cart tab.

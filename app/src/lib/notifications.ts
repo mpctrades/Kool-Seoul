@@ -158,37 +158,43 @@ export async function startNotifications() {
 
 let wishlistSize: number | null = null;
 
+type AskReason = 'follow' | 'wishlist';
+const explained = new Set<AskReason>();
+
 /**
- * iPhone only: ask for the notification permission when a product is added to the wishlist (iOS shows its prompt
- * once, so not at launch). The first report only tells what the wishlist already was: not an addition.
+ * iPhone only: the screen that explains alerts (app/alerts-intro.tsx), whose "Continue" shows the phone's permission
+ * prompt. Once for the first follow and once for the first wishlist item, and only while the phone can still ask.
+ * After "Not now", the "Turn on" banners and Alert settings remain.
+ */
+async function explainThenAsk(reason: AskReason) {
+  if (Platform.OS !== 'ios' || explained.has(reason)) return;
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted || !current.canAskAgain || explained.has(reason)) return;
+    explained.add(reason);
+    const shownFile = new File(Paths.document, `alerts-intro-${reason}.txt`);
+    if (shownFile.exists) return;
+    shownFile.write('shown');
+    router.push({ pathname: '/alerts-intro', params: { reason } });
+  } catch {
+    // Never let a notification problem affect shopping or following.
+  }
+}
+
+/**
+ * iPhone only: explain alerts, then ask, when a product is added to the wishlist (iOS shows its prompt once, so not
+ * at launch). The first report only tells what the wishlist already was: not an addition.
  */
 export async function noteWishlistSize(size: number) {
   if (Platform.OS !== 'ios') return;
   const added = wishlistSize !== null && size > wishlistSize;
   wishlistSize = size;
-  if (!added) return;
-  try {
-    const current = await Notifications.getPermissionsAsync();
-    if (current.granted || !current.canAskAgain) return;
-    const answer = await Notifications.requestPermissionsAsync();
-    // Register again, now with a push token.
-    if (answer.granted) void registerDevice();
-  } catch {
-    // Never let a notification problem affect shopping.
-  }
+  if (added) await explainThenAsk('wishlist');
 }
 
-/** iPhone only: following an artist asks for the permission once (the phone's own prompt, never Settings). */
+/** iPhone only: the first artist followed explains alerts, then asks. */
 export async function askOnFollow() {
-  if (Platform.OS !== 'ios') return;
-  try {
-    const current = await Notifications.getPermissionsAsync();
-    if (current.granted || !current.canAskAgain) return;
-    const answer = await Notifications.requestPermissionsAsync();
-    if (answer.granted) void registerDevice();
-  } catch {
-    // Never let a notification problem affect following.
-  }
+  await explainThenAsk('follow');
 }
 
 /** Whether alerts can show: 'on', 'ask' (the phone can still show its prompt) or 'settings' (only in Settings). */
@@ -201,7 +207,7 @@ export async function notificationState(): Promise<'on' | 'ask' | 'settings'> {
   }
 }
 
-/** "Turn on" on the Wishlist tab: the phone's prompt if it can still show, else the app's page in Settings. */
+/** "Turn on" in the app's screens, and "Continue" on the explanation screen: the phone's prompt if it can still show, else the app's page in Settings. */
 export async function turnOnNotifications(): Promise<boolean> {
   try {
     const p = await Notifications.getPermissionsAsync();

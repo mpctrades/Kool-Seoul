@@ -47,7 +47,8 @@ Keep the repository **outside** Desktop and Documents when iCloud syncs them: iC
 signing then fails ("resource fork, Finder information, or similar detritus not allowed").
 
 Differences from Android (all behind `Platform.OS === 'ios'`):
-- The notification permission is asked when a product is added to the wishlist, not at launch.
+- The notification permission is not asked at launch. The first wishlist item and the first followed artist each open a
+  screen that explains alerts (`app/src/app/alerts-intro.tsx`): "Continue" shows the iPhone's prompt, "Not now" only closes it.
 - Wishlist tab is native (`app/src/components/native-wishlist.tsx`, `app/src/lib/wishlist.ts`; Android unchanged): the products saved with the
   website's heart, newest first, with picture, brand, price, sale / price dropped / sold out, pull to refresh, and a
   "Turn on" banner when notifications are off. The website stays the source of truth (theme localStorage
