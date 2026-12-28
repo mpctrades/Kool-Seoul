@@ -88,6 +88,7 @@ function ConcertsScreen() {
           <Pressable
             key={String(value)}
             onPress={() => {
+              if (value === all) return; // already showing: nothing would load again
               setConcerts(null);
               setStatus('loading');
               setAll(value);
