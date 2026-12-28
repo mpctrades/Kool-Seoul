@@ -114,7 +114,7 @@ function ArtistScreen() {
                 <Row title={t('kpop.lightsticks')} products={data.lightsticks} />
                 {data.concerts.length > 0 && (
                   <View>
-                    <SectionTitle title={t('kpop.concerts')} more={() => router.push('/concerts')} />
+                    <SectionTitle title={t('kpop.concerts')} more={() => router.push({ pathname: '/concerts', params: followed ? {} : { all: '1' } })} />
                     {data.concerts.map((c) => (
                       <ConcertRow key={c.id} concert={c} showArtist={false} />
                     ))}

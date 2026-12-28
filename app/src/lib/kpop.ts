@@ -13,6 +13,7 @@ import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 
 import { language } from '@/lib/i18n';
+import { askOnFollow } from '@/lib/notifications';
 import { callServer } from '@/lib/push-server';
 
 export type KpopGroup = {
@@ -127,6 +128,7 @@ export function setFollowed(key: string, followed: boolean) {
   if (followed) keys.unshift(key);
   setFollows({ keys, synced: false });
   void sendFollows();
+  if (followed) void askOnFollow();
 }
 
 /** The server's own idea of what is followed, for a phone that never chose here (see Follows). */

@@ -145,7 +145,9 @@ export function NativeWishlist() {
         contentContainerStyle={handles.length ? styles.content : styles.emptyContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Brand.pink} colors={[Brand.pink]} />}
         ListHeaderComponent={
-          handles.length > 0 && alerts !== 'on' ? (
+          handles.length > 0 && !online ? (
+            <Text style={styles.offline}>{t('wishlist.offline')}</Text>
+          ) : handles.length > 0 && alerts !== 'on' ? (
             <View style={styles.banner}>
               <Ionicons name="notifications-outline" size={20} color={Brand.pink} />
               <Text style={styles.bannerText}>{t('wishlist.alertsOff')}</Text>
@@ -306,6 +308,7 @@ const styles = StyleSheet.create({
   count: { fontSize: 14, fontWeight: '600', color: Brand.muted },
   content: { paddingHorizontal: 16, paddingBottom: 32 },
   emptyContent: { flexGrow: 1 },
+  offline: { fontSize: 13, color: Brand.muted, textAlign: 'center', marginBottom: 12 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: Brand.pinkBg, borderRadius: 14, padding: 12, marginBottom: 12 },
   bannerText: { flex: 1, fontSize: 13, color: Brand.ink },
   bannerButton: { backgroundColor: Brand.pink, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },

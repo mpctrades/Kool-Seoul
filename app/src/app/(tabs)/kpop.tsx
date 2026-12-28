@@ -28,6 +28,8 @@ function KpopScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [concerts, setConcerts] = useState<KpopConcert[] | null>(null);
   const list = useRef<FlatList<KpopGroup>>(null);
+  // While searching, only the search box and its results show, so the keyboard never covers them.
+  const [searchFocused, setSearchFocused] = useState(false);
   const navigation = useNavigation();
 
   const loadConcerts = useCallback(() => {
@@ -60,6 +62,7 @@ function KpopScreen() {
   const byKey = useMemo(() => new Map((groups ?? []).map((g) => [g.key, g])), [groups]);
   const mine = followed.map((k) => byKey.get(k)).filter((g): g is KpopGroup => !!g);
   const q = query.trim().toLowerCase();
+  const searching = searchFocused || !!q;
   const shown = (groups ?? []).filter((g) => !q || g.name.toLowerCase().includes(q));
 
   const onRefresh = async () => {
@@ -76,28 +79,30 @@ function KpopScreen() {
     <View style={styles.headerContent}>
       {!online && groups && <Text style={styles.notice}>{t('kpop.offline')}</Text>}
 
-      <View>
-        <SectionTitle title={t('kpop.myArtists')} />
-        {mine.length ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mine}>
-            {mine.map((g) => (
-              <Pressable key={g.key} style={styles.mineItem} onPress={() => openArtist(g.key)} accessibilityRole="link" accessibilityLabel={g.name}>
-                <ArtistAvatar name={g.name} image={g.image} size={72} />
-                <Text style={styles.mineName} numberOfLines={2}>
-                  {g.name}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        ) : (
-          <View style={styles.hintBox}>
-            <Ionicons name="heart-circle-outline" size={26} color={Brand.pink} />
-            <Text style={styles.hintText}>{t('kpop.myArtistsEmpty')}</Text>
-          </View>
-        )}
-      </View>
+      {!searching && (
+        <View>
+          <SectionTitle title={t('kpop.myArtists')} />
+          {mine.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mine}>
+              {mine.map((g) => (
+                <Pressable key={g.key} style={styles.mineItem} onPress={() => openArtist(g.key)} accessibilityRole="link" accessibilityLabel={g.name}>
+                  <ArtistAvatar name={g.name} image={g.image} size={72} />
+                  <Text style={styles.mineName} numberOfLines={2}>
+                    {g.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : (
+            <View style={styles.hintBox}>
+              <Ionicons name="heart-circle-outline" size={26} color={Brand.pink} />
+              <Text style={styles.hintText}>{t('kpop.myArtistsEmpty')}</Text>
+            </View>
+          )}
+        </View>
+      )}
 
-      {!!followedKey && !!concerts?.length && (
+      {!searching && !!followedKey && !!concerts?.length && (
         <View>
           <SectionTitle title={t('kpop.concerts')} more={() => router.push('/concerts')} />
           {concerts.slice(0, 3).map((c) => (
@@ -121,6 +126,11 @@ function KpopScreen() {
               autoCapitalize="none"
               clearButtonMode="while-editing"
               returnKeyType="search"
+              onFocus={() => {
+                setSearchFocused(true);
+                list.current?.scrollToOffset({ offset: 0, animated: false });
+              }}
+              onBlur={() => setSearchFocused(false)}
               accessibilityLabel={t('kpop.search')}
             />
           </View>
@@ -146,6 +156,7 @@ function KpopScreen() {
         keyExtractor={(g) => g.key}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Brand.pink} colors={[Brand.pink]} />}
         ListHeaderComponent={header}

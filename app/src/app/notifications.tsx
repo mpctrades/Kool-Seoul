@@ -92,6 +92,7 @@ function NotificationsScreen() {
         options={{
           title: t('centre.title'),
           headerBackButtonDisplayMode: 'minimal',
+          headerBackTitle: t('common.back'),
           headerRight: () => (
             <Pressable
               onPress={() => router.push('/alert-settings')}

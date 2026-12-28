@@ -178,6 +178,19 @@ export async function noteWishlistSize(size: number) {
   }
 }
 
+/** iPhone only: following an artist asks for the permission once (the phone's own prompt, never Settings). */
+export async function askOnFollow() {
+  if (Platform.OS !== 'ios') return;
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted || !current.canAskAgain) return;
+    const answer = await Notifications.requestPermissionsAsync();
+    if (answer.granted) void registerDevice();
+  } catch {
+    // Never let a notification problem affect following.
+  }
+}
+
 /** Whether alerts can show: 'on', 'ask' (the phone can still show its prompt) or 'settings' (only in Settings). */
 export async function notificationState(): Promise<'on' | 'ask' | 'settings'> {
   try {

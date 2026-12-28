@@ -166,6 +166,37 @@ const details = new Map<string, { at: number; value: ProductResult }>();
 const DETAILS_TTL_MS = 5 * 60 * 1000;
 let currency: { at: number; code: string } | null = null;
 
+// The last details seen, kept on the phone: shown when the shop cannot be reached (offline launch).
+const detailsFile = new File(Paths.document, 'wishlist-products.json');
+type SavedDetails = { currency: string | null; products: Record<string, WishlistProduct> };
+const savedDetails: SavedDetails = (() => {
+  try {
+    if (!detailsFile.exists) return { currency: null, products: {} };
+    const s = JSON.parse(detailsFile.textSync());
+    const products: Record<string, WishlistProduct> = {};
+    for (const [h, p] of Object.entries((s?.products ?? {}) as Record<string, WishlistProduct>)) {
+      if (HANDLE.test(h) && p && typeof p.title === 'string' && typeof p.price === 'number') products[h] = p;
+    }
+    return { currency: typeof s?.currency === 'string' && /^[A-Z]{3}$/.test(s.currency) ? s.currency : null, products };
+  } catch {
+    return { currency: null, products: {} };
+  }
+})();
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+/** Written a moment after the last change, for the products still on the list only. */
+function saveDetailsSoon() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    const products: Record<string, WishlistProduct> = {};
+    for (const h of reported) if (savedDetails.products[h]) products[h] = savedDetails.products[h];
+    savedDetails.products = products;
+    try {
+      detailsFile.write(JSON.stringify(savedDetails));
+    } catch {}
+  }, 1000);
+}
+
 function absoluteImage(src: unknown): string | null {
   if (typeof src !== 'string' || !src) return null;
   const url = src.startsWith('//') ? `https:${src}` : src;
@@ -177,10 +208,18 @@ function absoluteImage(src: unknown): string | null {
 export async function loadProduct(handle: string, force = false): Promise<ProductResult> {
   const cached = details.get(handle);
   if (cached && !force && Date.now() - cached.at < DETAILS_TTL_MS) return cached.value;
-  const res = await fetch(siteUrl(`/products/${encodeURIComponent(handle)}.js`), { headers: { Accept: 'application/json' } });
+  let res: Response;
+  try {
+    res = await fetch(siteUrl(`/products/${encodeURIComponent(handle)}.js`), { headers: { Accept: 'application/json' } });
+    if (res.status !== 404 && !res.ok) throw new Error(`product ${handle}: ${res.status}`);
+  } catch (e) {
+    // Not reachable: the details last seen, if any (not cached, so they are loaded again when possible).
+    const last = cached?.value ?? savedDetails.products[handle];
+    if (last) return last;
+    throw e;
+  }
   let value: ProductResult;
   if (res.status === 404) value = 'gone';
-  else if (!res.ok) throw new Error(`product ${handle}: ${res.status}`);
   else {
     const p = await res.json();
     const variants: { price: number; compare_at_price: number | null; available: boolean }[] = Array.isArray(p.variants) ? p.variants : [];
@@ -199,6 +238,9 @@ export async function loadProduct(handle: string, force = false): Promise<Produc
     };
   }
   details.set(handle, { at: Date.now(), value });
+  if (value === 'gone') delete savedDetails.products[handle];
+  else savedDetails.products[handle] = value;
+  saveDetailsSoon();
   return value;
 }
 
@@ -208,9 +250,15 @@ export async function loadCurrency(): Promise<string> {
   try {
     const res = await fetch(siteUrl('/cart.js'), { headers: { Accept: 'application/json' } });
     const code = res.ok ? (await res.json()).currency : null;
-    if (typeof code === 'string' && /^[A-Z]{3}$/.test(code)) currency = { at: Date.now(), code };
+    if (typeof code === 'string' && /^[A-Z]{3}$/.test(code)) {
+      currency = { at: Date.now(), code };
+      if (savedDetails.currency !== code) {
+        savedDetails.currency = code;
+        saveDetailsSoon();
+      }
+    }
   } catch {}
-  return currency?.code ?? 'USD';
+  return currency?.code ?? savedDetails.currency ?? 'USD';
 }
 
 export function formatPrice(cents: number, code: string) {

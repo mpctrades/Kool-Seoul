@@ -17,11 +17,11 @@ export default function ConcertsRoute() {
 }
 
 function ConcertsScreen() {
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const { focus, all: allParam } = useLocalSearchParams<{ focus?: string; all?: string }>();
   const followedKey = useFollowedKeys().join(',');
   const online = useOnline();
-  // Nobody followed yet: all artists, so the page is not empty.
-  const [all, setAll] = useState(!followedKey);
+  // All artists when asked (from an artist not followed) or when nobody is followed yet, so the page is not empty.
+  const [all, setAll] = useState(allParam === '1' || !followedKey);
   const [concerts, setConcerts] = useState<KpopConcert[] | null>(null);
   const [status, setStatus] = useState<'loading' | 'error' | 'ok'>('loading');
   const [refreshing, setRefreshing] = useState(false);
