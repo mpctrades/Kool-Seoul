@@ -182,9 +182,9 @@ screens, loading placeholders, the Safari checkout sheet, the Wishlist tab (nati
 (bell on the Wishlist tab) and alert settings (also in Shop → More), built 25 Dec, the K-pop tab with followed artists,
 artist pages and a concert calendar, built 28 Dec (branch `ios-kpop`; empty until the server has `KPOP_ENABLED=1`).
 **Order tracking** is built (28 Dec): to test with a real test order. Built 28 Dec too (branch `ios`): the app's own bar on
-Home (search, bell) with the website's header hidden, the search screen with recent searches, the Account menu, Help
-(Telegram, email), Delete my account, and the heart and alert switches under product pages.
-**Account deletion (guideline 5.1.1(v))**: Account → Delete my account erases the app's data on our server at once; the shop
+Home (search, bell) with the website's header hidden, the search screen with recent searches, Help from an order
+(Telegram, email), Delete my account (Shop → More), and the heart and alert switches under product pages.
+**Account deletion (guideline 5.1.1(v))**: Shop → More → Delete my account erases the app's data on our server at once; the shop
 account is a request sent from the website's form, which the shop's team must handle.
 Submitting without them is a real risk of refusal. The server already has the API for the wishlist, notification centre
 and alert settings (`server/README.md`).

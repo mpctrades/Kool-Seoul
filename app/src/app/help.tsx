@@ -10,7 +10,7 @@ import { t } from '@/lib/i18n';
 import { openSitePage } from '@/lib/navigation';
 import { loadOrders } from '@/lib/orders';
 
-/** Help: iPhone only (from Account and from an order, `order` being its number, "#10482"). */
+/** Help: iPhone only (from an order, `order` being its number, "#10482"). */
 export default function HelpRoute() {
   if (Platform.OS !== 'ios') return <Redirect href="/shop" />;
   return <HelpScreen />;
@@ -18,7 +18,7 @@ export default function HelpRoute() {
 
 function HelpScreen() {
   const { order } = useLocalSearchParams<{ order?: string }>();
-  // The order the message is about, or null. Opened from an order: that one. From Account: the last ones to choose from.
+  // The order the message is about, or null. Opened from an order: that one. Otherwise: the last ones to choose from.
   const [about, setAbout] = useState<string | null>(order || null);
   const [orders, setOrders] = useState<string[]>(order ? [order] : []);
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -27,10 +27,12 @@ type Props = {
   refreshOnFocus?: 'cart-changed' | 'wishlist-changed';
   /** iPhone, the app's bar above the page: the tab's name (without it, the shop's name with search and notifications). */
   title?: string;
+  /** iPhone: native content between the bar and the page. */
+  header?: ReactNode;
 };
 
 /** A tab showing one website page full-screen. Tapping the tab again brings back its first page. */
-export function WebTab({ path, backToPathFirst = false, refreshOnFocus, title }: Props) {
+export function WebTab({ path, backToPathFirst = false, refreshOnFocus, title, header }: Props) {
   // iPhone: a back arrow in the bar on every page but the tab's first one.
   const [canGoBack, setCanGoBack] = useState(false);
   const [onFirstPage, setOnFirstPage] = useState(true);
@@ -79,6 +81,7 @@ export function WebTab({ path, backToPathFirst = false, refreshOnFocus, title }:
       {Platform.OS === 'ios' ? (
         <>
           <AppBar title={title} search={!title} bell={!title} onBack={canGoBack && !onFirstPage ? () => webview.current?.goBack() : undefined} />
+          {header}
           <SiteWebView
             ref={webview}
             path={path}

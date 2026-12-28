@@ -1,9 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
+import { t } from '@/lib/i18n';
 import type { OrderStep } from '@/lib/orders';
+
+/** iPhone only, on top of the Account tab: opens the app's order tracking. */
+export function MyOrdersBar() {
+  return (
+    <Pressable onPress={() => router.push('/orders')} style={({ pressed }) => [styles.bar, pressed && { opacity: 0.7 }]} accessibilityRole="link">
+      <Ionicons name="cube-outline" size={20} color={Brand.pink} />
+      <Text style={styles.barText} maxFontSizeMultiplier={1.6}>
+        {t('orders.title')}
+      </Text>
+      <Ionicons name="chevron-forward" size={18} color={Brand.muted} />
+    </Pressable>
+  );
+}
 
 export function OrderPicture({ image, size }: { image: string | null; size: number }) {
   return (
@@ -43,6 +58,18 @@ export function stepColor(step: OrderStep) {
 }
 
 const styles = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: Brand.pinkBg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Brand.border,
+  },
+  barText: { flex: 1, fontSize: 15, fontWeight: '700', color: Brand.ink },
   picture: { borderRadius: 12, backgroundColor: Brand.pinkBg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   image: { width: '100%', height: '100%' },
   message: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 },

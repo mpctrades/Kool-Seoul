@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 
-/** iPhone only: a rounded list of rows (Account, Help). */
+/** iPhone only: a rounded list of rows (Help). */
 export function MenuGroup({ children }: { children: ReactNode }) {
   return (
     <View style={styles.group}>
