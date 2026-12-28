@@ -8,13 +8,15 @@ import { File, Paths } from 'expo-file-system';
 import { setCartReminderEnabled } from '@/lib/notifications';
 import { callServer } from '@/lib/push-server';
 
-/** The switches shown, in the server's names. K-pop ones are left out: the app has no K-pop section yet. */
+/** The switches shown, in the server's names. */
 export const PREF_KEYS = [
   'backInStock',
   'priceDrop',
   'almostSoldOut',
   'newVariants',
   'wishlistReminder',
+  'kpopReleases',
+  'kpopConcerts',
   'orderTracking',
   'cartReminder',
   'promotions',

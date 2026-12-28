@@ -45,6 +45,11 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.home'), tabBarIcon: icon('home', 'home-outline') }} />
       <Tabs.Screen name="shop" options={{ title: t('tabs.shop'), tabBarIcon: icon('bag-handle', 'bag-handle-outline') }} />
+      {/* iPhone only: followed artists, artist pages and concerts. Android keeps K-pop in Shop (the website's pages). */}
+      <Tabs.Screen
+        name="kpop"
+        options={{ title: t('tabs.kpop'), tabBarIcon: icon('musical-notes', 'musical-notes-outline'), href: Platform.OS === 'ios' ? undefined : null }}
+      />
       <Tabs.Screen name="wishlist" options={{ title: t('tabs.wishlist'), tabBarIcon: icon('heart', 'heart-outline') }} />
       <Tabs.Screen
         name="cart"

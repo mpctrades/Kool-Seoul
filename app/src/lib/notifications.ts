@@ -89,7 +89,15 @@ export function openFromNotification(url: string | undefined) {
     if (router.canDismiss()) router.dismissAll();
     if (route.startsWith('/wishlist')) router.navigate('/wishlist');
     else if (route.startsWith('/orders')) router.navigate('/account');
-    else router.navigate('/');
+    // iPhone: K-pop alerts open the artist ("app:/kpop/<key>") or the concert ("app:/concerts?focus=<id>").
+    else if (Platform.OS === 'ios' && route.startsWith('/kpop/')) {
+      router.navigate('/kpop');
+      router.push({ pathname: '/artist/[key]', params: { key: decodeURIComponent(route.slice(6).split('?')[0]) } });
+    } else if (Platform.OS === 'ios' && route.startsWith('/concerts')) {
+      const focus = new URLSearchParams(route.split('?')[1] ?? '').get('focus');
+      router.navigate('/kpop');
+      router.push({ pathname: '/concerts', params: focus ? { focus } : {} });
+    } else router.navigate('/');
     return;
   }
   let path = url;

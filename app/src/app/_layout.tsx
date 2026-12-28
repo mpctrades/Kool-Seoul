@@ -53,6 +53,9 @@ export default function RootLayout() {
         {/* iPhone only: notification centre and alert settings (the screens send Android back to the tabs). */}
         <Stack.Screen name="notifications" options={{ headerShown: true, headerTintColor: Brand.ink }} />
         <Stack.Screen name="alert-settings" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        {/* iPhone only: K-pop artist pages and the concert calendar. */}
+        <Stack.Screen name="artist/[key]" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        <Stack.Screen name="concerts" options={{ headerShown: true, headerTintColor: Brand.ink }} />
       </Stack>
     </ThemeProvider>
   );
