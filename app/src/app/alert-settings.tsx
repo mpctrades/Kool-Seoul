@@ -1,14 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, router, Stack, useFocusEffect } from 'expo-router';
+import { Redirect, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
-import { isSignedIn } from '@/lib/account';
+import { useSignedIn } from '@/lib/account';
 import { loadPrefs, savedPrefs, savePref, type PrefKey, type Prefs } from '@/lib/alert-prefs';
 import { t, type StringKey } from '@/lib/i18n';
+import { openSitePage } from '@/lib/navigation';
 import { notificationState, turnOnNotifications } from '@/lib/notifications';
 
 const SECTIONS: { title: StringKey; keys: PrefKey[] }[] = [
@@ -91,7 +92,7 @@ function AlertSettingsScreen() {
 
   // Changes need the server: not while offline, nor before it has answered once.
   const canChange = online && status === 'ok';
-  const signedIn = isSignedIn();
+  const signedIn = useSignedIn();
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
@@ -145,10 +146,7 @@ function AlertSettingsScreen() {
                         <View style={styles.signInLine}>
                           <Text style={styles.hint}>{t('prefs.orderSignIn')} </Text>
                           <Pressable
-                            onPress={() => {
-                              if (router.canDismiss()) router.dismissAll();
-                              router.navigate('/account');
-                            }}
+                            onPress={() => openSitePage('/pages/my-account', t('prefs.signIn'))}
                             hitSlop={8}
                             accessibilityRole="link"
                           >

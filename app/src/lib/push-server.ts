@@ -149,7 +149,7 @@ async function ready() {
  * A call to the server for the app's own screens (notification centre, alert settings), once this install is
  * registered. Unlike the background calls above, it throws on failure so the screen can say so.
  */
-export async function callServer<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T> {
+export async function callServer<T>(method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
   if (!(await ready())) throw new Error('not registered');
   return (await call(method, path, body)) as T;
 }
@@ -277,6 +277,26 @@ export function noteCart(cart: { token: string; itemCount: number; total: number
     .catch(() => {
       lastCart = ''; // tried again at the next report
     });
+}
+
+// ---- Delete the app's data (iPhone, app/delete-account.tsx) ------------------------------------------------
+/**
+ * The server erases everything it holds for this install (DELETE /api/device): push address, wishlist copy, followed
+ * artists, orders paid in the app, notifications, settings. Throws when it did not. The next call registers a new
+ * install, with another id: nothing links it to the old one.
+ */
+export async function deleteServerData() {
+  await callServer('DELETE', '/api/device');
+  clearTimeout(timer);
+  registered = null;
+  installId = '';
+  lastSent = '';
+  lastCart = '';
+  for (const file of [idFile, seenFile, sentFile]) {
+    try {
+      if (file.exists) file.delete();
+    } catch {}
+  }
 }
 
 // ---- Opened alerts ----------------------------------------------------------------------------------

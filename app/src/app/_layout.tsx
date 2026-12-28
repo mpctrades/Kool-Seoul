@@ -61,6 +61,9 @@ export default function RootLayout() {
         {/* iPhone only: the app's orders and where each one is. */}
         <Stack.Screen name="orders" options={{ headerShown: true, headerTintColor: Brand.ink }} />
         <Stack.Screen name="order/[id]" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        {/* iPhone only: from the Account tab. */}
+        <Stack.Screen name="help" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        <Stack.Screen name="delete-account" options={{ headerShown: true, headerTintColor: Brand.ink }} />
         {/* iPhone only: explains alerts before the phone's permission prompt. */}
         <Stack.Screen name="alerts-intro" options={{ presentation: 'modal' }} />
       </Stack>

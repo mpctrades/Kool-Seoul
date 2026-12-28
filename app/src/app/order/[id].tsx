@@ -119,6 +119,13 @@ function Details({ order }: { order: Order }) {
           <Text style={styles.outlineText}>{t('orders.details')}</Text>
         </Pressable>
       )}
+      <Pressable
+        onPress={() => router.push({ pathname: '/help', params: { order: order.name } })}
+        style={({ pressed }) => [styles.outline, pressed && { opacity: 0.7 }]}
+        accessibilityRole="button"
+      >
+        <Text style={styles.outlineText}>{t('help.order')}</Text>
+      </Pressable>
     </>
   );
 }

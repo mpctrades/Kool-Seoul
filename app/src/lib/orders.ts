@@ -48,6 +48,10 @@ export function loadedOrder(id: string) {
   return loaded.find((o) => String(o.id) === id) ?? null;
 }
 
+export function forgetOrders() {
+  loaded = [];
+}
+
 /** Newest first. Throws when the server cannot be reached. */
 export async function loadOrders(): Promise<Order[]> {
   const res = await callServer<{ orders?: unknown[] }>('GET', '/api/orders');

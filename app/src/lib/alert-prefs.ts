@@ -55,6 +55,13 @@ function keep(prefs: Prefs) {
   void setCartReminderEnabled(prefs.cartReminder);
 }
 
+/** The server erased this phone's settings: its usual ones apply again, and are read at the next visit. */
+export function forgetPrefs() {
+  try {
+    if (copyFile.exists) copyFile.delete();
+  } catch {}
+}
+
 export async function loadPrefs(): Promise<Prefs> {
   const res = await callServer<{ prefs?: unknown }>('GET', '/api/preferences');
   const prefs = pick(res?.prefs);

@@ -89,6 +89,11 @@ function setFollows(next: NonNullable<Follows>) {
   followListeners.forEach((l) => l());
 }
 
+/** The server erased this phone's data, followed artists included. */
+export function forgetFollows() {
+  if (follows) setFollows({ keys: [], synced: true });
+}
+
 let sending: Promise<void> | null = null;
 /**
  * Sends the followed list until the server has the latest one (a tap made while a send is under way goes right

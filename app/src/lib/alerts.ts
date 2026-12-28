@@ -201,3 +201,12 @@ export function markAllRead() {
   ids.forEach((id) => unsentReads.add(id));
   void sendReads(ids).catch(() => {}); // sent again before the next load
 }
+
+/** The server erased this phone's data: nothing to show, and no copy kept. */
+export function forgetAlerts() {
+  generation++;
+  loading = null;
+  unsentReads.clear();
+  saveCopy(null);
+  set({ items: [], status: 'ok' });
+}

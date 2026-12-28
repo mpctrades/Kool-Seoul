@@ -53,7 +53,7 @@ export default function ShopScreen() {
             <Row icon="mail-outline" text={t('shop.contact')} onPress={() => openPage('/pages/contact', t('shop.contact'))} />
             {/* Google Play: the privacy policy and account deletion must be reachable inside the app (store/). */}
             <Row icon="shield-checkmark-outline" text={t('shop.privacy')} onPress={() => openPage('/pages/app-privacy', t('shop.privacy'))} />
-            <Row icon="trash-outline" text={t('shop.deleteAccount')} onPress={() => openPage('/pages/delete-account', t('shop.deleteAccount'))} last />
+            <Row icon="trash-outline" text={t('shop.deleteAccount')} onPress={() => (Platform.OS === 'ios' ? router.push('/delete-account') : openPage('/pages/delete-account', t('shop.deleteAccount')))} last />
           </View>
         </Section>
       </ScrollView>
