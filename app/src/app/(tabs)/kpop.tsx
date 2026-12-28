@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ArtistAvatar, ConcertRow, FollowButton, SectionTitle } from '@/components/kpop';
+import { ArtistAvatar, ConcertRow, FollowButton, RefreshFailed, SectionTitle } from '@/components/kpop';
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
 import { t } from '@/lib/i18n';
@@ -27,13 +27,20 @@ function KpopScreen() {
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [concerts, setConcerts] = useState<KpopConcert[] | null>(null);
+  const [concertsFailed, setConcertsFailed] = useState(false);
   const list = useRef<FlatList<KpopGroup>>(null);
   // While searching, only the search box and its results show, so the keyboard never covers them.
   const [searchFocused, setSearchFocused] = useState(false);
   const navigation = useNavigation();
 
   const loadConcerts = useCallback(() => {
-    loadKpopConcerts(false).then(setConcerts, () => {});
+    loadKpopConcerts(false).then(
+      (found) => {
+        setConcerts(found);
+        setConcertsFailed(false);
+      },
+      () => setConcertsFailed(true),
+    );
   }, []);
   const followedKey = followed.join(',');
 
@@ -48,6 +55,7 @@ function KpopScreen() {
   }, [followedKey, loadConcerts]);
   useEffect(() => {
     if (online && status === 'error') void loadKpopGroups();
+    if (online && concertsFailed && followedKey) loadConcerts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online]);
 
@@ -78,6 +86,7 @@ function KpopScreen() {
   const header = (
     <View style={styles.headerContent}>
       {!online && groups && <Text style={styles.notice}>{t('kpop.offline')}</Text>}
+      {online && groups && (status === 'error' || (concertsFailed && !!followedKey)) && <RefreshFailed />}
 
       {!searching && (
         <View>

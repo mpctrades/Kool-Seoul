@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ArtistAvatar, ConcertRow, FollowButton, ProductCard, SectionTitle } from '@/components/kpop';
+import { ArtistAvatar, ConcertRow, FollowButton, ProductCard, RefreshFailed, SectionTitle } from '@/components/kpop';
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
 import { t } from '@/lib/i18n';
@@ -78,6 +78,7 @@ function ArtistScreen() {
           <Message icon="musical-notes-outline" text={t('kpop.unknown')} />
         ) : (
           <>
+            {status === 'error' && data && <RefreshFailed />}
             <View style={styles.hero}>
               <ArtistAvatar name={name || '?'} image={image} size={112} />
               {!!name && (

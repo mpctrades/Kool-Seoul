@@ -116,6 +116,11 @@ export function ConcertRow({ concert, showArtist, highlighted, onArtist }: { con
   );
 }
 
+/** Above a list that is still showing what was loaded before, when loading it again failed. */
+export function RefreshFailed() {
+  return <Text style={styles.refreshFailed}>{t('kpop.refreshFailed')}</Text>;
+}
+
 export function SectionTitle({ title, more }: { title: string; more?: () => void }) {
   return (
     <View style={styles.sectionHead}>
@@ -161,6 +166,7 @@ const styles = StyleSheet.create({
   lightstick: { fontSize: 12, fontWeight: '600', color: Brand.pink, marginTop: 2 },
   tickets: { borderRadius: 999, borderWidth: 1.5, borderColor: Brand.ink, paddingHorizontal: 12, paddingVertical: 7 },
   ticketsText: { fontSize: 13, fontWeight: '700', color: Brand.ink },
+  refreshFailed: { fontSize: 13, color: Brand.muted, textAlign: 'center' },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },
   sectionTitle: { fontSize: 12, fontWeight: '700', color: Brand.pink, letterSpacing: 0.5, marginLeft: 4 },
   seeAll: { fontSize: 13, fontWeight: '700', color: Brand.muted, marginRight: 4 },

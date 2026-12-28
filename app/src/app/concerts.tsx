@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ConcertRow } from '@/components/kpop';
+import { ConcertRow, RefreshFailed } from '@/components/kpop';
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
 import { t } from '@/lib/i18n';
@@ -114,6 +114,7 @@ function ConcertsScreen() {
             onArtist={() => router.push({ pathname: '/artist/[key]', params: { key: item.group.key } })}
           />
         )}
+        ListHeaderComponent={status === 'error' && concerts?.length ? <RefreshFailed /> : null}
         ItemSeparatorComponent={Separator}
         onScrollToIndexFailed={({ index }) => setTimeout(() => list.current?.scrollToIndex({ index, animated: false }), 200)}
         ListEmptyComponent={
