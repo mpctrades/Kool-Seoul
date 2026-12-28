@@ -27,27 +27,31 @@ function ConcertsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const list = useRef<FlatList<KpopConcert>>(null);
   const scrolled = useRef(false);
+  // Goes up with each load: an answer to an earlier one (the other tab, an older followed list) is ignored.
+  const latestLoad = useRef(0);
 
-  const load = useCallback(
-    () =>
-      loadKpopConcerts(all)
-        .then(async (found) => {
-          // The concert an alert named is shown even when its artist is not followed any more.
-          if (focus && !all && !found.some((c) => c.id === focus)) {
-            const named = (await loadKpopConcerts(true)).find((c) => c.id === focus);
-            if (named) return [...found, named].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-          }
-          return found;
-        })
-        .then(
-          (found) => {
-            setConcerts(found);
-            setStatus('ok');
-          },
-          () => setStatus('error'),
-        ),
-    [all, focus],
-  );
+  const load = useCallback(() => {
+    const id = ++latestLoad.current;
+    return loadKpopConcerts(all)
+      .then(async (found) => {
+        // The concert an alert named is shown even when its artist is not followed any more.
+        if (focus && !all && !found.some((c) => c.id === focus)) {
+          const named = (await loadKpopConcerts(true)).find((c) => c.id === focus);
+          if (named) return [...found, named].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+        }
+        return found;
+      })
+      .then(
+        (found) => {
+          if (id !== latestLoad.current) return;
+          setConcerts(found);
+          setStatus('ok');
+        },
+        () => {
+          if (id === latestLoad.current) setStatus('error');
+        },
+      );
+  }, [all, focus]);
 
   useEffect(() => {
     void load();
