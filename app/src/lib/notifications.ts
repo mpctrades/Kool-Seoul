@@ -88,7 +88,13 @@ export function openFromNotification(url: string | undefined) {
     const route = url.slice(4);
     if (router.canDismiss()) router.dismissAll();
     if (route.startsWith('/wishlist')) router.navigate('/wishlist');
-    else if (route.startsWith('/orders')) router.navigate('/account');
+    else if (route.startsWith('/orders')) {
+      router.navigate('/account');
+      // iPhone: the order's tracking screen ("app:/orders/<id>"), or the list. Android: the Account tab.
+      const id = /^\/orders\/(\d+)/.exec(route)?.[1];
+      if (Platform.OS === 'ios' && id) router.push({ pathname: '/order/[id]', params: { id } });
+      else if (Platform.OS === 'ios') router.push('/orders');
+    }
     // iPhone: K-pop alerts open the artist ("app:/kpop/<key>") or the concert ("app:/concerts?focus=<id>").
     else if (Platform.OS === 'ios' && route.startsWith('/kpop/')) {
       router.navigate('/kpop');

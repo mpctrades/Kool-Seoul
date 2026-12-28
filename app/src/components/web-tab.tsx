@@ -1,6 +1,6 @@
 import { useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SiteWebView, type SiteWebViewHandle } from '@/components/site-webview';
@@ -23,10 +23,12 @@ type Props = {
    * 'wishlist-changed' (the wishlist changed elsewhere, or the page is over 10 minutes old, for fresh prices).
    */
   refreshOnFocus?: 'cart-changed' | 'wishlist-changed';
+  /** Native content above the page. */
+  header?: ReactNode;
 };
 
 /** A tab showing one website page full-screen. Tapping the tab again brings back its first page. */
-export function WebTab({ path, backToPathFirst = false, refreshOnFocus }: Props) {
+export function WebTab({ path, backToPathFirst = false, refreshOnFocus, header }: Props) {
   const webview = useRef<SiteWebViewHandle>(null);
   const navigation = useNavigation();
   // The cart and wishlist as this tab last showed them, and when it last loaded its page.
@@ -69,6 +71,7 @@ export function WebTab({ path, backToPathFirst = false, refreshOnFocus }: Props)
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Brand.white }} edges={['top']}>
       <StatusBar style="dark" />
+      {header}
       <SiteWebView ref={webview} path={path} backToPathFirst={backToPathFirst} />
     </SafeAreaView>
   );

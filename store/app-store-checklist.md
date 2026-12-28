@@ -181,7 +181,7 @@ the cart reminder notification, alerts from the server (back in stock, price dro
 screens, loading placeholders, the Safari checkout sheet, the Wishlist tab (native list, 18 Dec), the notification centre
 (bell on the Wishlist tab) and alert settings (also in Shop → More), built 25 Dec, the K-pop tab with followed artists,
 artist pages and a concert calendar, built 28 Dec (branch `ios-kpop`; empty until the server has `KPOP_ENABLED=1`).
-**What the project brief requires and is not built**: order tracking.
+**Order tracking** is built (28 Dec, branch `ios-order-tracking`): to test with a real test order.
 Submitting without them is a real risk of refusal. The server already has the API for the wishlist, notification centre
 and alert settings (`server/README.md`).
 
