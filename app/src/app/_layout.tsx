@@ -3,10 +3,14 @@ import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { openFromNotification, startNotifications } from '@/lib/notifications';
 import { noteOpened } from '@/lib/push-server';
+
+// iPhone: a koolseoul.com link that starts the app opens over the tabs, so there is a way back (+native-intent.ts).
+export const unstable_settings = Platform.OS === 'ios' ? { anchor: '(tabs)' } : {};
 
 SplashScreen.preventAutoHideAsync();
 
@@ -14,7 +18,7 @@ export default function RootLayout() {
   useEffect(() => {
     // The first page draws behind it; a short splash is enough.
     const timer = setTimeout(() => SplashScreen.hideAsync(), 600);
-    // Notifications (and their permission prompt) once the first page is showing.
+    // Notifications (and on Android their permission prompt) once the first page is showing.
     const notifTimer = setTimeout(startNotifications, 2500);
     return () => {
       clearTimeout(timer);
@@ -46,6 +50,14 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="web" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        {/* iPhone only: notification centre and alert settings (the screens send Android back to the tabs). */}
+        <Stack.Screen name="notifications" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        <Stack.Screen name="alert-settings" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        {/* iPhone only: K-pop artist pages and the concert calendar. */}
+        <Stack.Screen name="artist/[key]" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        <Stack.Screen name="concerts" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        {/* iPhone only: explains alerts before the phone's permission prompt. */}
+        <Stack.Screen name="alerts-intro" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>
   );

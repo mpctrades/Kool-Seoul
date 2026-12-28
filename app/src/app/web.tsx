@@ -35,6 +35,9 @@ export default function WebScreen() {
                 </Pressable>
               )
             : undefined,
+          // iPhone: no "(tabs)" next to the back arrow, and swiping from the left edge goes back in the website
+          // first, like the arrow (the screen itself closes by swipe once there is no page left to go back to).
+          ...(Platform.OS === 'ios' && { headerBackButtonDisplayMode: 'minimal' as const, gestureEnabled: !canGoBack }),
         }}
       />
       <SiteWebView ref={webview} path={safePath} onCanGoBackChange={setCanGoBack} onTitleChange={setPageTitle} subPage />

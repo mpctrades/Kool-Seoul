@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Brand } from '@/constants/brand';
@@ -46,6 +47,8 @@ export default function ShopScreen() {
             <Row icon="grid-outline" text={t('shop.allProducts')} onPress={() => openPage('/collections/all', t('shop.allProducts'))} />
             <Row icon="pricetags-outline" text={t('shop.allBrands')} onPress={() => openPage('/pages/brands', t('shop.allBrands'))} />
             <Row icon="cube-outline" text={t('shop.track')} onPress={() => openPage('/pages/tracking', t('shop.track'))} />
+            {/* iPhone only: the app's alert settings. */}
+            {Platform.OS === 'ios' && <Row icon="notifications-outline" text={t('centre.settings')} onPress={() => router.push('/alert-settings')} />}
             <Row icon="help-circle-outline" text={t('shop.faq')} onPress={() => openPage('/pages/faq', t('shop.faq'))} />
             <Row icon="mail-outline" text={t('shop.contact')} onPress={() => openPage('/pages/contact', t('shop.contact'))} />
             {/* Google Play: the privacy policy and account deletion must be reachable inside the app (store/). */}

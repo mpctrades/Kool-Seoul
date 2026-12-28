@@ -14,7 +14,25 @@ import { Platform } from 'react-native';
 import { SITE_URL } from '@/constants/brand';
 import { language } from '@/lib/i18n';
 
-const API: string = (Constants.expoConfig?.extra?.pushApi as string | undefined) || 'https://api.koolseoul.com';
+/**
+ * Development builds only: a test server on the developer's Mac instead of the live one, set in app/.env.local
+ * (never committed) as EXPO_PUBLIC_DEV_PUSH_API=http://localhost:3999, then a full reload. Only local addresses are
+ * accepted. Store and preview builds are not development builds (__DEV__ is false): they always use the live server.
+ */
+const LOCAL_SERVER = /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(:\d{1,5})?$/;
+function devServer(): string | undefined {
+  if (!__DEV__) return undefined;
+  const url = process.env.EXPO_PUBLIC_DEV_PUSH_API?.trim().replace(/\/$/, '');
+  if (!url) return undefined;
+  if (!LOCAL_SERVER.test(url)) {
+    console.warn(`EXPO_PUBLIC_DEV_PUSH_API ignored (not a local address): ${url}`);
+    return undefined;
+  }
+  console.warn(`Development build: alerts server is ${url}, not the live one`);
+  return url;
+}
+
+const API: string = devServer() || (Constants.expoConfig?.extra?.pushApi as string | undefined) || 'https://api.koolseoul.com';
 const PROJECT_ID: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
 
 // ---- Install id: random, kept on the phone, erased with the app. -------------------------------------
@@ -62,7 +80,30 @@ let customer: CustomerLink | null | undefined;
 export function noteCustomerLink(link: CustomerLink | null) {
   const changed = (customer?.customerId ?? null) !== (link?.customerId ?? null) || customer === undefined;
   customer = link;
-  if (changed) void registerDevice();
+  if (!changed) return;
+  const done = registerDevice();
+  for (const listener of accountListeners) listener(link?.customerId ?? null, done);
+}
+
+/**
+ * The shop account linked to this phone: its id, null when signed out, undefined until a store page has said
+ * (the server then has no account linked either: each registration sends the current one).
+ */
+export function currentCustomerId(): string | null | undefined {
+  return customer === undefined ? undefined : (customer?.customerId ?? null);
+}
+
+type AccountListener = (customerId: string | null, registered: Promise<boolean>) => void;
+const accountListeners = new Set<AccountListener>();
+/**
+ * Called when a store page reports another account than before (sign-in, sign-out, other person), with the
+ * registration that tells the server. Returns the unsubscribe function.
+ */
+export function onAccountChange(listener: AccountListener) {
+  accountListeners.add(listener);
+  return () => {
+    accountListeners.delete(listener);
+  };
 }
 
 async function pushToken(): Promise<string | undefined> {
@@ -104,6 +145,15 @@ async function ready() {
   return (await (registered ?? registerDevice())) || (await registerDevice());
 }
 
+/**
+ * A call to the server for the app's own screens (notification centre, alert settings), once this install is
+ * registered. Unlike the background calls above, it throws on failure so the screen can say so.
+ */
+export async function callServer<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T> {
+  if (!(await ready())) throw new Error('not registered');
+  return (await call(method, path, body)) as T;
+}
+
 // ---- Wishlist ---------------------------------------------------------------------------------------
 // The website keeps the wishlist on the phone (product handles). The server needs each product's id, a
 // variant and the price when it was added, so the app reads them from the shop's public product JSON.
@@ -115,6 +165,11 @@ function loadSeen(): Record<string, Seen> {
   } catch {
     return {};
   }
+}
+
+/** The product's price when it was put on the wishlist (as first seen by the app), for "price dropped". */
+export function priceWhenAdded(handle: string): number | undefined {
+  return loadSeen()[handle]?.priceAdded;
 }
 
 let lastSent = '';
@@ -139,40 +194,69 @@ export function noteWishlist(handles: string[]) {
   timer = setTimeout(() => void syncWishlist(list, key), 1500);
 }
 
+// What was last sent for each product: sent again when the product cannot be read at the next sync (no
+// connection, the shop busy), so the server does not delete it and stop its alerts.
+type SentItem = Record<string, unknown> & { handle: string };
+const sentFile = new File(Paths.document, 'wishlist-sent.json');
+function loadSent(): Record<string, SentItem> {
+  try {
+    return sentFile.exists ? JSON.parse(sentFile.textSync()) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** One product as the server wants it; 'gone' when the shop no longer has it; throws when it could not be read. */
+async function wishlistItem(handle: string, seen: Record<string, Seen>, now: string): Promise<SentItem | 'gone'> {
+  const res = await fetch(`${SITE_URL}/products/${encodeURIComponent(handle)}.js`, { headers: { Accept: 'application/json' } });
+  if (res.status === 404) return 'gone';
+  if (!res.ok) throw new Error(`product ${handle}: ${res.status}`);
+  const p = await res.json();
+  const variants: { id: number; price: number; available: boolean; title?: string }[] = p.variants ?? [];
+  const v = variants.find((x) => x.available) ?? variants[0];
+  if (!p.id || !v) return 'gone';
+  const first = (seen[handle] ??= { priceAdded: v.price, addedAt: now });
+  return {
+    productId: p.id,
+    variantId: v.id,
+    handle,
+    priceAdded: first.priceAdded,
+    price: v.price,
+    available: !!v.available,
+    addedAt: first.addedAt,
+    variantTitle: variants.length > 1 ? (v.title ?? null) : null,
+    vendor: p.vendor ?? null,
+    alerts: { backInStock: true, priceDrop: true },
+  };
+}
+
 async function syncWishlist(handles: string[], key: string) {
   try {
     if (!(await ready())) return;
     const seen = loadSeen();
+    const sent = loadSent();
     const now = new Date().toISOString();
-    const items = [];
+    const items: SentItem[] = [];
     for (const handle of handles) {
+      let item: SentItem | 'gone';
       try {
-        const res = await fetch(`${SITE_URL}/products/${encodeURIComponent(handle)}.js`, { headers: { Accept: 'application/json' } });
-        if (!res.ok) continue;
-        const p = await res.json();
-        const variants: { id: number; price: number; available: boolean; title?: string }[] = p.variants ?? [];
-        const v = variants.find((x) => x.available) ?? variants[0];
-        if (!p.id || !v) continue;
-        const first = (seen[handle] ??= { priceAdded: v.price, addedAt: now });
-        items.push({
-          productId: p.id,
-          variantId: v.id,
-          handle,
-          priceAdded: first.priceAdded,
-          price: v.price,
-          available: !!v.available,
-          addedAt: first.addedAt,
-          variantTitle: variants.length > 1 ? (v.title ?? null) : null,
-          vendor: p.vendor ?? null,
-          alerts: { backInStock: true, priceDrop: true },
-        });
-      } catch {}
+        item = await wishlistItem(handle, seen, now);
+      } catch {
+        // Not read this time: what the server already has stays. Never sent before: the whole sync waits for the
+        // next report rather than leave the product out (the server would delete it).
+        if (!sent[handle]) return;
+        item = sent[handle];
+      }
+      if (item !== 'gone') items.push(item);
     }
     for (const h of Object.keys(seen)) if (!handles.includes(h)) delete seen[h];
     try {
       seenFile.write(JSON.stringify(seen));
     } catch {}
     await call('PUT', '/api/wishlist', { items });
+    try {
+      sentFile.write(JSON.stringify(Object.fromEntries(items.map((i) => [i.handle, i]))));
+    } catch {}
     lastSent = key;
   } catch {
     // Tried again at the next report.

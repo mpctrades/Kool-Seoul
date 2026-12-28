@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { SITE_URL } from '@/constants/brand';
 import { noteCart } from '@/lib/notifications';
 
 /**
@@ -23,6 +24,17 @@ export function noteCartReport(newCount: number, newSignature: string) {
   signature = newSignature;
   count = Math.max(0, Math.floor(newCount));
   listeners.forEach((l) => l());
+}
+
+/**
+ * The address that opens the checkout page `url` outside the WebView (Safari has none of the app's cookies, and the
+ * checkout's own address then falls back to the home page): Shopify's cart link, made from the cart token that starts
+ * the signature ("<token>?key=<key>|…"). Null when `url` is not the checkout of this cart (e.g. "Buy it now").
+ */
+export function checkoutLinkFor(url: string): string | null {
+  const id = /\/checkouts\/(?:cn\/)?([A-Za-z0-9_-]+)/.exec(url)?.[1];
+  const token = signature?.split('|')[0] ?? '';
+  return id && token.startsWith(`${id}?key=`) ? `${SITE_URL}/cart/c/${token}` : null;
 }
 
 export function cartVersion() {

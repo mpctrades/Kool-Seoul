@@ -5,18 +5,21 @@ import { Alert, BackHandler, Linking, Platform, RefreshControl, ScrollView, Styl
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
+import { CheckoutInSafari } from '@/components/checkout-in-safari';
 import { PageErrorScreen } from '@/components/page-error-screen';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
 import { usePageSkeleton } from '@/hooks/use-page-skeleton';
 import { noteSignedIn } from '@/lib/account';
-import { noteCustomerLink, noteCart, noteWishlist } from '@/lib/push-server';
+import { noteCart, noteCustomerLink, noteWishlist } from '@/lib/push-server';
 import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, parsePageMessage, SUB_PAGE_SCRIPT } from '@/lib/app-mode';
-import { noteCartReport } from '@/lib/cart';
+import { checkoutLinkFor, noteCartReport } from '@/lib/cart';
 import { t } from '@/lib/i18n';
 import { decideLink, payingAfter } from '@/lib/links';
+import { noteWishlistSize } from '@/lib/notifications';
 import { isSiteUrl, isWebUrl, pageKey, siteUrl, startUrl } from '@/lib/site';
+import { noteWishlistReport, registerWishlistPage } from '@/lib/wishlist';
 
 /** No answer from the page to Back within this time (busy or still loading): the app goes back itself. */
 const BACK_ANSWER_MS = 600;
@@ -57,6 +60,8 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
   const [failed, setFailed] = useState<false | 'load' | 'server'>(false);
   const [progress, setProgress] = useState(0);
   const skeleton = usePageSkeleton(source.uri);
+  // iPhone, on the checkout page: the address that opens it in Safari (CheckoutInSafari).
+  const [safariCheckout, setSafariCheckout] = useState<string | null>(null);
 
   // Read by callbacks that outlive a render (Back button, timers).
   const currentUrl = useRef(source.uri);
@@ -107,6 +112,15 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
     reload,
     url: () => currentUrl.current,
   }));
+
+  // iPhone: a removal made on the native Wishlist tab is written into the website through an open store page.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    return registerWishlistPage({
+      url: () => currentUrl.current,
+      run: (js) => webviewRef.current?.injectJavaScript(js),
+    });
+  }, []);
 
   // ---- Android Back ----------------------------------------------------------------------------------
   // Order: close the page's pop-up (photo search, wishlist sign-in…), then go back in the website, then
@@ -199,6 +213,7 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
       onCanGoBackChange?.(nav.canGoBack);
     }
     currentUrl.current = nav.url;
+    if (Platform.OS === 'ios') setSafariCheckout(checkoutLinkFor(nav.url));
     // A new page is loading: the old page's title no longer fits (the screen shows its menu name meanwhile).
     if (nav.loading) onTitleChange?.('');
     else if (nav.title && !isWebUrl(nav.title)) onTitleChange?.(nav.title.replace(/\s*[–|-]\s*Kool Seoul\s*$/i, '').trim());
@@ -255,6 +270,9 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
         break;
       case 'wishlist':
         noteWishlist(msg.handles);
+        void noteWishlistSize(msg.handles.length);
+        // iPhone: the native Wishlist tab's copy of the list.
+        if (Platform.OS === 'ios') noteWishlistReport(msg.handles, e.nativeEvent.url, (js) => webviewRef.current?.injectJavaScript(js));
         break;
       case 'customerLink':
         noteCustomerLink(msg.customerId && msg.ts && msg.sig ? { customerId: msg.customerId, ts: msg.ts, sig: msg.sig } : null);
@@ -356,6 +374,10 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
         </ScrollView>
       ) : (
         webview
+      )}
+      {safariCheckout && !failed && online && (
+        // Closed again, paid or not: the cart page shows what is left to buy.
+        <CheckoutInSafari url={safariCheckout} onClosed={() => navigate(startUrl('/cart'))} />
       )}
       {skeleton.kind && !failed && online && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">

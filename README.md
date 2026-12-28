@@ -5,7 +5,7 @@ Android/iOS app that shows https://koolseoul.com, built the same way as the Ma P
 
 ## What it does now
 
-- Bottom tabs: **Home** (`/`), **Shop** (native category/brand menu), **Wishlist** (`/pages/wishlist`),
+- Bottom tabs: **Home** (`/`), **Shop** (native category/brand menu), **Wishlist** (`/pages/wishlist`; native on iPhone, see below),
   **Cart** (`/cart`), **Account** (`/pages/my-account`). Tapping a tab again goes back to its first page.
 - Japanese phones open the `/ja` pages, others English. App labels are in English and Japanese.
 - Android Back first closes the website's open pop-up (search by photo, wishlist sign-in…), then goes back in the
@@ -35,6 +35,46 @@ npx eas-cli@latest build -p android --profile preview   # APK, install from the 
 ```
 
 EAS project: https://expo.dev/accounts/mpctrades/projects/kool-seoul (package `com.koolseoul.app`).
+
+## iPhone
+
+```bash
+cd app
+npx expo run:ios            # iPhone simulator (Xcode needed; add --device for a connected iPhone)
+```
+
+Keep the repository **outside** Desktop and Documents when iCloud syncs them: iCloud marks the built files and code
+signing then fails ("resource fork, Finder information, or similar detritus not allowed").
+
+Differences from Android (all behind `Platform.OS === 'ios'`):
+- The notification permission is not asked at launch. The first wishlist item and the first followed artist each open a
+  screen that explains alerts (`app/src/app/alerts-intro.tsx`): "Continue" shows the iPhone's prompt, "Not now" only closes it.
+- Wishlist tab is native (`app/src/components/native-wishlist.tsx`, `app/src/lib/wishlist.ts`; Android unchanged): the products saved with the
+  website's heart, newest first, with picture, brand, price, sale / price dropped / sold out, pull to refresh, and a
+  "Turn on" banner when notifications are off. The website stays the source of truth (theme localStorage
+  `mpcWishlist`, reported by every store page); the app keeps the last report on the phone for launch and offline.
+  The heart removes a product: written into the website's localStorage through an open store page, and the theme's
+  own account sync removes it from the customer's account at the next store page load.
+- K-pop tab, between Shop and Wishlist (`app/src/app/(tabs)/kpop.tsx`, `app/src/lib/kpop.ts`; hidden on Android with
+  `href: null`): followed artists, the next concerts of followed artists, and all artists with search and a Follow
+  button. An artist page (`app/src/app/artist/[key].tsx`) shows pre-orders, new products, lightsticks and concerts.
+  Products open the website page. The concert calendar (`app/src/app/concerts.tsx`) switches between followed artists
+  and all artists. K-pop alerts open the artist (`app:/kpop/<key>`) or highlight the concert
+  (`app:/concerts?focus=<id>`). Alert settings has the two K-pop switches. The followed list is kept on the phone and
+  sent with `PUT /api/kpop/follows`. The screens are empty until the server runs with `KPOP_ENABLED=1`.
+  The brief asks for five tabs (no Cart); the app has six on iPhone for now, Cart kept until the team decides.
+- On the checkout page, a "Pay in Safari" bar opens the same checkout in a Safari sheet, in case Apple Pay or PayPal
+  does not work in the page (`checkout-in-safari.tsx`). It uses Shopify's cart link, because the checkout's own address
+  only works with the app's cookies. Not shown for "Buy it now".
+- koolseoul.com links open in the app (`src/app/+native-intent.ts`) once the website serves the Apple file.
+
+Test against the alerts server on this Mac (development builds only; store and preview builds always use
+`api.koolseoul.com`): start it on the local `ks_app_dev` database with `PUSH_DRY_RUN=1` (see `server/README.md`), put
+`EXPO_PUBLIC_DEV_PUSH_API=http://localhost:3999` in `app/.env.local` (git-ignored, never committed), then
+`npx expo run:ios`. A yellow "Development build: alerts server is …" warning confirms it. Only `localhost` and local
+network addresses are accepted.
+
+App Store steps and status: [`store/app-store-checklist.md`](store/app-store-checklist.md).
 
 ## Notifications
 

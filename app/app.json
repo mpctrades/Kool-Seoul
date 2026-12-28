@@ -9,7 +9,14 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.koolseoul.app",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "associatedDomains": [
+        "applinks:koolseoul.com"
+      ],
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Kool Seoul uses the camera when you take a photo to search for a product.",
         "CFBundleAllowMixedLocalizations": true,
         "CFBundleLocalizations": [
           "en",
@@ -63,6 +70,7 @@
         }
       ],
       "./plugins/with-camera-query",
+      "./plugins/with-scene-delegate",
       [
         "expo-notifications",
         {

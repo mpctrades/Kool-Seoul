@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { Text, type ColorValue } from 'react-native';
+import { Platform, Text, type ColorValue } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { useCartCount } from '@/lib/cart';
@@ -16,9 +16,16 @@ function icon(active: IconName, inactive: IconName) {
 }
 
 // Long words shrink a little to fit the tab instead of ending in "…".
+// iPhone: the tab bar keeps its height at the largest text sizes, so the label stops growing before it is cut off.
 function TabLabel({ color, children }: { color: ColorValue; children: string }) {
   return (
-    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color, fontSize: 11, fontWeight: '600', marginHorizontal: 2 }}>
+    <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.75}
+      maxFontSizeMultiplier={Platform.OS === 'ios' ? 1.3 : undefined}
+      style={{ color, fontSize: 11, fontWeight: '600', marginHorizontal: 2 }}
+    >
       {children}
     </Text>
   );
@@ -38,6 +45,11 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.home'), tabBarIcon: icon('home', 'home-outline') }} />
       <Tabs.Screen name="shop" options={{ title: t('tabs.shop'), tabBarIcon: icon('bag-handle', 'bag-handle-outline') }} />
+      {/* iPhone only: followed artists, artist pages and concerts. Android keeps K-pop in Shop (the website's pages). */}
+      <Tabs.Screen
+        name="kpop"
+        options={{ title: t('tabs.kpop'), tabBarIcon: icon('musical-notes', 'musical-notes-outline'), href: Platform.OS === 'ios' ? undefined : null }}
+      />
       <Tabs.Screen name="wishlist" options={{ title: t('tabs.wishlist'), tabBarIcon: icon('heart', 'heart-outline') }} />
       <Tabs.Screen
         name="cart"
