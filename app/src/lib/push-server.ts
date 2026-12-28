@@ -194,40 +194,69 @@ export function noteWishlist(handles: string[]) {
   timer = setTimeout(() => void syncWishlist(list, key), 1500);
 }
 
+// What was last sent for each product: sent again when the product cannot be read at the next sync (no
+// connection, the shop busy), so the server does not delete it and stop its alerts.
+type SentItem = Record<string, unknown> & { handle: string };
+const sentFile = new File(Paths.document, 'wishlist-sent.json');
+function loadSent(): Record<string, SentItem> {
+  try {
+    return sentFile.exists ? JSON.parse(sentFile.textSync()) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** One product as the server wants it; 'gone' when the shop no longer has it; throws when it could not be read. */
+async function wishlistItem(handle: string, seen: Record<string, Seen>, now: string): Promise<SentItem | 'gone'> {
+  const res = await fetch(`${SITE_URL}/products/${encodeURIComponent(handle)}.js`, { headers: { Accept: 'application/json' } });
+  if (res.status === 404) return 'gone';
+  if (!res.ok) throw new Error(`product ${handle}: ${res.status}`);
+  const p = await res.json();
+  const variants: { id: number; price: number; available: boolean; title?: string }[] = p.variants ?? [];
+  const v = variants.find((x) => x.available) ?? variants[0];
+  if (!p.id || !v) return 'gone';
+  const first = (seen[handle] ??= { priceAdded: v.price, addedAt: now });
+  return {
+    productId: p.id,
+    variantId: v.id,
+    handle,
+    priceAdded: first.priceAdded,
+    price: v.price,
+    available: !!v.available,
+    addedAt: first.addedAt,
+    variantTitle: variants.length > 1 ? (v.title ?? null) : null,
+    vendor: p.vendor ?? null,
+    alerts: { backInStock: true, priceDrop: true },
+  };
+}
+
 async function syncWishlist(handles: string[], key: string) {
   try {
     if (!(await ready())) return;
     const seen = loadSeen();
+    const sent = loadSent();
     const now = new Date().toISOString();
-    const items = [];
+    const items: SentItem[] = [];
     for (const handle of handles) {
+      let item: SentItem | 'gone';
       try {
-        const res = await fetch(`${SITE_URL}/products/${encodeURIComponent(handle)}.js`, { headers: { Accept: 'application/json' } });
-        if (!res.ok) continue;
-        const p = await res.json();
-        const variants: { id: number; price: number; available: boolean; title?: string }[] = p.variants ?? [];
-        const v = variants.find((x) => x.available) ?? variants[0];
-        if (!p.id || !v) continue;
-        const first = (seen[handle] ??= { priceAdded: v.price, addedAt: now });
-        items.push({
-          productId: p.id,
-          variantId: v.id,
-          handle,
-          priceAdded: first.priceAdded,
-          price: v.price,
-          available: !!v.available,
-          addedAt: first.addedAt,
-          variantTitle: variants.length > 1 ? (v.title ?? null) : null,
-          vendor: p.vendor ?? null,
-          alerts: { backInStock: true, priceDrop: true },
-        });
-      } catch {}
+        item = await wishlistItem(handle, seen, now);
+      } catch {
+        // Not read this time: what the server already has stays. Never sent before: the whole sync waits for the
+        // next report rather than leave the product out (the server would delete it).
+        if (!sent[handle]) return;
+        item = sent[handle];
+      }
+      if (item !== 'gone') items.push(item);
     }
     for (const h of Object.keys(seen)) if (!handles.includes(h)) delete seen[h];
     try {
       seenFile.write(JSON.stringify(seen));
     } catch {}
     await call('PUT', '/api/wishlist', { items });
+    try {
+      sentFile.write(JSON.stringify(Object.fromEntries(items.map((i) => [i.handle, i]))));
+    } catch {}
     lastSent = key;
   } catch {
     // Tried again at the next report.
