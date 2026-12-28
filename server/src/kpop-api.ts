@@ -1,14 +1,17 @@
 import type { FastifyInstance } from 'fastify';
 
-import { pool } from './db';
-import { groupKey, titleIn } from './kpop';
+import { ARTIST_ALERT_KEYS, artistAlertsOf, type ArtistAlerts } from './artist-alerts';
+import { pool, transaction } from './db';
+import { groupKey, SHOP_TIMEZONE, titleIn } from './kpop';
 import { BASE_LANGUAGE, type Language } from './shopify';
 
 const PREORDER = `EXISTS (SELECT 1 FROM unnest(p.tags) t WHERE t ~* '^pre-?order$') OR p.title ~* 'pre-?order|予約'`;
 const LIGHTSTICK = `p.title ~* 'light\\s*-?\\s*stick'`;
 
 function toProduct(r: Record<string, any>, language: Language) {
-  return { handle: r.handle, title: titleIn(r as { title: string; titles: Record<string, string> }, language), image: r.image, price: r.price, available: r.available, preorder: r.preorder };
+  return { handle: r.handle, title: titleIn(r as { title: string; titles: Record<string, string> }, language), image: r.image, price: r.price, available: r.available, preorder: r.preorder,
+    // The last day to pre-order ("2027-01-15", the shop's day in Seoul), or null: not known, or over.
+    preorderEnd: r.preorder ? (r.preorder_last_day ?? null) : null };
 }
 
 /**
@@ -74,6 +77,12 @@ const CONCERT_SELECT = `
     ORDER BY p.handle = c.lightstick_handle DESC, p.title ~* 'official' DESC, p.available DESC LIMIT 1
   ) ls ON true`;
 
+/** The currency of the K-pop prices (the shop's own), read with the catalog. */
+async function currency(): Promise<string> {
+  const { rows } = await pool.query('SELECT currency FROM kpop_products LIMIT 1');
+  return rows[0]?.currency ?? 'USD';
+}
+
 /** The language the app shows (kept up to date by the phone): product names follow it. */
 async function deviceLanguage(deviceId: string): Promise<Language> {
   const { rows } = await pool.query('SELECT language FROM devices WHERE id = $1', [deviceId]);
@@ -96,6 +105,7 @@ export async function kpopRoutes(app: FastifyInstance) {
       [req.deviceId],
     );
     return {
+      currency: await currency(),
       groups: rows.map((r) => ({
         key: r.key, name: r.name, image: r.image, products: r.products, preorders: r.preorders, latestAt: r.latest_at, followed: r.followed,
       })),
@@ -105,12 +115,14 @@ export async function kpopRoutes(app: FastifyInstance) {
   app.get<{ Params: { key: string } }>('/api/kpop/groups/:key', async (req, reply) => {
     const key = groupKey(req.params.key); // also old keys ("SON TAE-JIN") saved by earlier app versions
     const { rows } = await pool.query(
-      `SELECT p.*, (${PREORDER}) AS preorder FROM kpop_products p WHERE p.group_key = $1
+      `SELECT p.*, (${PREORDER}) AS preorder,
+         CASE WHEN p.preorder_end >= (now() AT TIME ZONE $2)::date THEN to_char(p.preorder_end, 'YYYY-MM-DD') END AS preorder_last_day
+       FROM kpop_products p WHERE p.group_key = $1
        ORDER BY p.published_at DESC NULLS LAST`,
-      [key],
+      [key, SHOP_TIMEZONE],
     );
     if (rows.length === 0) return reply.code(404).send({ error: 'unknown group' });
-    const followed = (await pool.query('SELECT 1 FROM kpop_follows WHERE device_id = $1 AND group_key = $2', [req.deviceId, key])).rowCount;
+    const follow = (await pool.query('SELECT alerts FROM kpop_follows WHERE device_id = $1 AND group_key = $2', [req.deviceId, key])).rows[0];
     const language = await deviceLanguage(req.deviceId);
     const product = (r: Record<string, any>) => toProduct(r, language);
     const concerts = await pool.query(`${CONCERT_SELECT} WHERE c.group_key = $1 AND ${UPCOMING} ORDER BY c.starts_at`, [key]);
@@ -119,7 +131,10 @@ export async function kpopRoutes(app: FastifyInstance) {
       key,
       name: rows[0].vendor,
       image: rows[0].image,
-      followed: Boolean(followed),
+      followed: Boolean(follow),
+      // This artist's alert switches; null when not followed (they come with following).
+      alerts: follow ? artistAlertsOf(follow.alerts) : null,
+      currency: rows[0].currency,
       preorders: rows.filter((r) => r.preorder && r.available).slice(0, 20).map(product),
       latest: rows.filter((r) => !r.preorder && !lightstick(r)).slice(0, 20).map(product),
       lightsticks: rows.filter(lightstick).map(product),
@@ -151,6 +166,45 @@ export async function kpopRoutes(app: FastifyInstance) {
     },
   );
 
+  /**
+   * Alert switches of one followed artist. Partial: only the given switches change. 404 when it is not followed.
+   * Unfollowing forgets them. Messages still waiting (do not disturb, daily cap) that only switched-off alerts are
+   * behind are dropped.
+   */
+  app.patch<{ Params: { key: string }; Body: Partial<ArtistAlerts> }>(
+    '/api/kpop/follows/:key/alerts',
+    {
+      schema: {
+        params: { type: 'object', properties: { key: { type: 'string', minLength: 1, maxLength: 100 } } },
+        body: {
+          type: 'object',
+          properties: Object.fromEntries(ARTIST_ALERT_KEYS.map((k) => [k, { type: 'boolean' }])),
+          additionalProperties: false,
+        },
+      },
+    },
+    async (req, reply) => {
+      const key = groupKey(req.params.key);
+      const alerts = await transaction(async (client) => {
+        const { rows } = await client.query(
+          'UPDATE kpop_follows SET alerts = alerts || $3::jsonb WHERE device_id = $1 AND group_key = $2 RETURNING alerts',
+          [req.deviceId, key, JSON.stringify(req.body)],
+        );
+        if (!rows[0]) return null;
+        const saved = artistAlertsOf(rows[0].alerts);
+        const off = ARTIST_ALERT_KEYS.filter((k) => !saved[k]);
+        await client.query(
+          `UPDATE notifications SET status = 'skipped', error = 'artist alert switched off'
+           WHERE device_id = $1 AND status = 'pending' AND reason->>'group' = $2 AND reason->'switches' <@ $3::jsonb`,
+          [req.deviceId, key, JSON.stringify(off)],
+        );
+        return saved;
+      });
+      if (!alerts) return reply.code(404).send({ error: 'artist not followed' });
+      return { alerts };
+    },
+  );
+
   /** Concert calendar: upcoming concerts of followed groups (all groups with ?all=1). */
   app.get<{ Querystring: { all?: string } }>('/api/kpop/concerts', async (req) => {
     const all = req.query.all === '1';
@@ -161,6 +215,6 @@ export async function kpopRoutes(app: FastifyInstance) {
       [req.deviceId, all],
     );
     const language = await deviceLanguage(req.deviceId);
-    return { concerts: rows.map((r) => toConcert(r, language)) };
+    return { currency: await currency(), concerts: rows.map((r) => toConcert(r, language)) };
   });
 }

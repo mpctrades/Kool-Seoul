@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 
+import { artistAlertsOf, isMerch, switchForNewProduct } from './artist-alerts';
 import { LOCKS, pool, withLock } from './db';
 import { heartbeat } from './monitoring';
 import { isEurope, reminderLeadDays, REMINDER_LEAD_DAYS } from './delivery';
@@ -23,7 +24,7 @@ const KPOP_COLLECTION = process.env.KPOP_COLLECTION || 'k-pop';
 /** Shopify metaobject type for concerts added by hand (npm run setup-metaobjects creates it). */
 export const CONCERT_TYPE = process.env.KPOP_CONCERT_TYPE || 'ks_concert';
 /** The shop's own day (pre-order closing dates): Seoul. */
-const SHOP_TIMEZONE = process.env.SHOP_TIMEZONE || 'Asia/Seoul';
+export const SHOP_TIMEZONE = process.env.SHOP_TIMEZONE || 'Asia/Seoul';
 /** Only products published recently are news: an old product added to the collection is not. */
 const NEW_FOR_DAYS = 14;
 
@@ -72,7 +73,8 @@ type RawProduct = {
   tags: string[];
   published_at: string | null;
   image: string | null;
-  price: number; // cents
+  price: number; // cents, in `currency`
+  currency: string;
   available: boolean;
   titles?: Partial<Record<Language, string>>;
 };
@@ -87,7 +89,7 @@ type StorefrontProduct = {
   publishedAt: string | null;
   availableForSale: boolean;
   featuredImage: { url: string } | null;
-  priceRange: { minVariantPrice: { amount: string } };
+  priceRange: { minVariantPrice: { amount: string; currencyCode: string } };
 };
 
 const STORE = SHOPIFY_STORE.replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -103,7 +105,7 @@ async function fetchCatalogPage(after: string | null): Promise<{ products: RawPr
     collection(handle: $handle) {
       products(first: 250, after: $after) {
         pageInfo { hasNextPage endCursor }
-        nodes { id handle title vendor productType tags publishedAt availableForSale featuredImage { url } priceRange { minVariantPrice { amount } } }
+        nodes { id handle title vendor productType tags publishedAt availableForSale featuredImage { url } priceRange { minVariantPrice { amount currencyCode } } }
       }
     }
   }`;
@@ -134,6 +136,7 @@ async function fetchCatalogPage(after: string | null): Promise<{ products: RawPr
         published_at: p.publishedAt,
         image: p.featuredImage?.url ?? null,
         price: Math.round(Number(p.priceRange.minVariantPrice.amount) * 100),
+        currency: p.priceRange.minVariantPrice.currencyCode,
         available: p.availableForSale,
       })),
       next: page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null,
@@ -168,31 +171,37 @@ async function syncKpopCatalogNow(log: FastifyBaseLogger) {
   const restocked: RawProduct[] = [];
   let seen = 0;
 
+  // Every page is read before anything is stored: a first run cut short would otherwise leave a half catalog, and
+  // the next run would announce the other half as new.
+  const catalog: RawProduct[][] = [];
   let after: string | null = null;
   for (let pages = 0; pages < 60; pages++) {
     const { products, next } = await fetchCatalogPage(after);
+    catalog.push(products);
+    if (!next) break;
+    after = next;
+  }
+  for (const products of catalog) {
     for (const p of products) {
       if (!p.vendor?.trim()) continue;
       seen++;
       await pool.query(
         `INSERT INTO kpop_products (handle, product_id, group_key, vendor, title, product_type, tags, image, price, available,
-           published_at, preorder_end, best_seller)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           published_at, preorder_end, best_seller, currency)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          ON CONFLICT (handle) DO UPDATE SET product_id = $2, group_key = $3, vendor = $4, title = $5, product_type = $6,
-           tags = $7, image = $8, price = $9, available = $10, published_at = $11, preorder_end = $12, best_seller = $13,
+           tags = $7, image = $8, price = $9, available = $10, published_at = $11, preorder_end = $12, best_seller = $13, currency = $14,
            -- A new closing date may be told again.
            last_day_notified = kpop_products.last_day_notified AND kpop_products.preorder_end IS NOT DISTINCT FROM $12,
            last_seen = now()`,
         [p.handle, p.id, groupKey(p.vendor), p.vendor.trim(), p.title, p.product_type ?? '', p.tags,
-          imageUrl(p.image, 600), p.price, p.available, p.published_at, preorderEnd(p.tags), isBestSeller(p)],
+          imageUrl(p.image, 600), p.price, p.available, p.published_at, preorderEnd(p.tags), isBestSeller(p), p.currency],
       );
       const recent = p.published_at && Date.now() - new Date(p.published_at).getTime() < NEW_FOR_DAYS * 86400_000;
       if (!firstRun && !before.has(p.handle) && recent) fresh.push(p);
       // Group restock: a best-seller (lightstick above all) that was sold out is back.
       if (before.get(p.handle) === false && p.available && isBestSeller(p)) restocked.push(p);
     }
-    if (!next) break;
-    after = next;
   }
   // Products gone from the collection for a day (unpublished, deleted) leave the app too.
   await pool.query(`DELETE FROM kpop_products WHERE last_seen < now() - interval '1 day'`);
@@ -267,52 +276,59 @@ async function fetchTitlesPage(language: Language, after: string | null): Promis
   }
 }
 
-/** One push per group and device: a single product, or a summary when several arrive together. */
-async function alertNewProducts(fresh: RawProduct[]) {
+/** Followers of a group, with their alert settings: the general ones and those of this artist. */
+async function followersOfGroup(key: string) {
+  const { rows } = await pool.query(
+    `SELECT d.id, d.language, d.alert_prefs, f.alerts FROM kpop_follows f JOIN devices d ON d.id = f.device_id WHERE f.group_key = $1`,
+    [key],
+  );
+  return rows.map((r) => ({ id: r.id as string, language: r.language as Language, alert_prefs: r.alert_prefs, alerts: artistAlertsOf(r.alerts) }));
+}
+
+/**
+ * One push per group and device: a single product, or a summary when several arrive together. Only the products whose
+ * switch is on for this artist count. `reason.switches`: the artist switches behind the message (a push still waiting
+ * is dropped when they are all switched off, see kpop-api.ts).
+ */
+export async function alertNewProducts(fresh: RawProduct[]) {
   const byGroup = new Map<string, RawProduct[]>();
   for (const p of fresh) byGroup.set(groupKey(p.vendor), [...(byGroup.get(groupKey(p.vendor)) ?? []), p]);
 
   for (const [key, products] of byGroup) {
-    const { rows: followers } = await pool.query(
-      `SELECT d.id, d.language, d.alert_prefs FROM kpop_follows f JOIN devices d ON d.id = f.device_id WHERE f.group_key = $1`,
-      [key],
-    );
-    const first = products[0]!;
-    const group = first.vendor.trim();
-    const kind: Kind = products.some(isPreorder) ? 'kpop_preorder' : 'kpop_release';
-    for (const device of followers) {
+    for (const device of await followersOfGroup(key)) {
+      const wanted = products.filter((p) => device.alerts[switchForNewProduct(p)]);
+      const first = wanted[0];
+      if (!first) continue;
+      const group = first.vendor.trim();
+      const kind: Kind = wanted.some(isPreorder) ? 'kpop_preorder' : 'kpop_release';
       if (!allows(device.alert_prefs, kind)) continue;
-      const language = device.language as Language;
-      const single = products.length === 1;
+      const language = device.language;
+      const single = wanted.length === 1;
       const { title, body } = single
-        ? kpopProductMessage(group, titleIn(first, language), isPreorder(first), language)
-        : kpopNewItemsMessage(group, products.length, products.some((p) => isLightstick(p.title)), language);
+        ? kpopProductMessage(group, titleIn(first, language), isPreorder(first), language, isMerch(first))
+        : kpopNewItemsMessage(group, wanted.length, wanted.some((p) => isLightstick(p.title)), language);
       await pool.query(
         `INSERT INTO notifications (device_id, product_id, kind, title, body, image, data, reason) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [device.id, single ? first.id : null, kind, title, body, imageUrl(first.image),
           { type: kind, group: key, path: single ? productPath(first.handle, 'kpop_release') : `app:/kpop/${encodeURIComponent(key)}` },
-          { rule: kind, group: key, products: products.map((p) => p.handle), follows: true }],
+          { rule: kind, group: key, products: wanted.map((p) => p.handle), follows: true, switches: [...new Set(wanted.map(switchForNewProduct))] }],
       );
     }
   }
 }
 
 /** A followed group's best-seller is back: one message per product, followers only. */
-async function alertGroupRestocks(products: RawProduct[]) {
+export async function alertGroupRestocks(products: RawProduct[]) {
   for (const p of products) {
-    const { rows: followers } = await pool.query(
-      `SELECT d.id, d.language, d.alert_prefs FROM kpop_follows f JOIN devices d ON d.id = f.device_id WHERE f.group_key = $1`,
-      [groupKey(p.vendor)],
-    );
-    for (const device of followers) {
-      if (!allows(device.alert_prefs, 'kpop_group_restock')) continue;
-      const { title, body } = groupRestockMessage(titleIn(p, device.language as Language), device.language as Language);
+    for (const device of await followersOfGroup(groupKey(p.vendor))) {
+      if (!device.alerts.backInStock || !allows(device.alert_prefs, 'kpop_group_restock')) continue;
+      const { title, body } = groupRestockMessage(titleIn(p, device.language), device.language);
       await pool.query(
         `INSERT INTO notifications (device_id, product_id, kind, title, body, image, data, reason)
          VALUES ($1, $2, 'kpop_group_restock', $3, $4, $5, $6, $7)`,
         [device.id, p.id, title, body, imageUrl(p.image),
           { type: 'kpop_group_restock', group: groupKey(p.vendor), path: productPath(p.handle, 'kpop_group_restock') },
-          { rule: 'kpop_group_restock', group: groupKey(p.vendor), product: p.handle, bestSeller: true }],
+          { rule: 'kpop_group_restock', group: groupKey(p.vendor), product: p.handle, bestSeller: true, switches: ['backInStock'] }],
       );
     }
   }
@@ -330,19 +346,15 @@ export async function queuePreorderLastDay() {
     [SHOP_TIMEZONE],
   );
   for (const p of rows) {
-    const { rows: followers } = await pool.query(
-      `SELECT d.id, d.language, d.alert_prefs FROM kpop_follows f JOIN devices d ON d.id = f.device_id WHERE f.group_key = $1`,
-      [p.group_key],
-    );
-    for (const device of followers) {
-      if (!allows(device.alert_prefs, 'kpop_preorder_last_day')) continue;
-      const { title, body } = preorderLastDayMessage(p.vendor, titleIn(p, device.language as Language), device.language as Language);
+    for (const device of await followersOfGroup(p.group_key)) {
+      if (!device.alerts.preorderLastDay || !allows(device.alert_prefs, 'kpop_preorder_last_day')) continue;
+      const { title, body } = preorderLastDayMessage(p.vendor, titleIn(p, device.language), device.language);
       await pool.query(
         `INSERT INTO notifications (device_id, product_id, kind, title, body, image, data, reason)
          VALUES ($1, $2, 'kpop_preorder_last_day', $3, $4, $5, $6, $7)`,
         [device.id, p.product_id, title, body, p.image,
           { type: 'kpop_preorder_last_day', group: p.group_key, path: productPath(p.handle, 'kpop_preorder_last_day'), expiresAt: p.expires_at },
-          { rule: 'kpop_preorder_last_day', group: p.group_key, product: p.handle }],
+          { rule: 'kpop_preorder_last_day', group: p.group_key, product: p.handle, switches: ['preorderLastDay'] }],
       );
     }
   }

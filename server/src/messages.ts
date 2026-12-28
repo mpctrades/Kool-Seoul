@@ -96,12 +96,12 @@ export function cartReminderMessage(firstTitle: string, count: number, language:
   }[language];
 }
 
-/** One new K-pop product from a followed group. */
-export function kpopProductMessage(group: string, product: string, preorder: boolean, language: Language) {
+/** One new K-pop product from a followed group. First-press gifts come with albums, not with merch. */
+export function kpopProductMessage(group: string, product: string, preorder: boolean, language: Language, merch = false) {
   if (preorder) {
     return {
-      en: { title: `${group}: pre-order open`, body: `${product} is available to pre-order, with first-press gifts.` },
-      ja: { title: `${group}：予約受付中`, body: `${product}の予約を受け付けています。初回特典付きです。` },
+      en: { title: `${group}: pre-order open`, body: `${product} is available to pre-order${merch ? '' : ', with first-press gifts'}.` },
+      ja: { title: `${group}：予約受付中`, body: `${product}の予約を受け付けています。${merch ? '' : '初回特典付きです。'}` },
     }[language];
   }
   return {

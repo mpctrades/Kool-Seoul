@@ -58,12 +58,16 @@ Every notification keeps its `reason` (rule, Shopify event, before/after, settin
 `npm run why -- <id>` explains one, `npm run send-stats -- [days]` counts sends and opens per kind
 (the `sends` view joins them with the customer).
 
-K-pop alerts — **off unless `KPOP_ENABLED=1`** (the Kool Seoul app has no "follow a group" or concerts screen; with the
-flag off the server neither syncs the K-pop collection nor reads concerts, and needs no K-pop setup). With the flag on
+K-pop alerts — **off unless `KPOP_ENABLED=1`** (the iPhone app has the K-pop tab, artist pages and concerts; Android has
+not; with the flag off the K-pop tab is empty: the server neither syncs the K-pop collection nor reads concerts, and needs no K-pop setup). With the flag on
 (followers of a group): pre-order open; new products (the official lightstick is named);
 concert announced (Europe only, from the sister shop: adjust `isEurope` in `src/kpop.ts` first); concert reminder 30 days
 before, or 15 days where delivery from Seoul is quick (`src/delivery.ts`, by phone country); last day of a pre-order (tag `preorder-end:YYYY-MM-DD`,
 never delivered after it closes); group restock of a best-seller (lightsticks, or tag `best-seller`).
+Each follower also has switches per artist (`src/artist-alerts.ts`, `kpop_follows.alerts`, all on when following): new
+releases and their pre-orders, last day of a pre-order, lightsticks and merch (tags `SM-Lightstick`, `SM-Merch`,
+`SM-Goods`), back in stock. An alert needs both its artist switch and the general one. The first sync only records the
+catalog: it tells nobody anything.
 Orders (service, on by default, never capped): confirmed, shipped (a pre-order gets its own message),
 out for delivery, delivered.
 
@@ -103,6 +107,9 @@ Every request sends the install's random id in `x-install-id`.
 | DELETE | `/api/wishlist/:productId` | |
 | GET | `/api/notifications` | notification centre: last 100 it may show, with `family`, `image`, `path`, `readAt`; `filter: 'account-v1'` |
 | POST | `/api/notifications/read` | `{ ids? }` — mark read (all when `ids` is left out), only among those the centre shows |
+| GET | `/api/kpop/groups` · `/api/kpop/groups/:key` · `/api/kpop/concerts` | artists, one artist's page (`alerts`, products with `preorderEnd`), concerts; each with `currency` |
+| PUT | `/api/kpop/follows` | `{ groups: string[] }` — the whole followed list; alert switches of artists that stay are kept |
+| PATCH | `/api/kpop/follows/:key/alerts` | `{ releases?, preorderLastDay?, merch?, backInStock? }` — 404 when not followed |
 | GET / PUT | `/api/preferences` | alert settings, one switch per family (PUT is partial) |
 
 `PUT /api/device` also takes the phone's `timezone` (IANA name) for "do not disturb", and optionally the signed customer
