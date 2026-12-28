@@ -15,6 +15,8 @@ type OrderPayload = {
   created_at: string;
   cancelled_at: string | null;
   line_items: { title: string; quantity: number; product_id: number | null }[];
+  /** The shop account that placed the order; null or missing for a guest checkout. */
+  customer?: { id?: number | null } | null;
 };
 
 type FulfillmentPayload = {
@@ -40,7 +42,7 @@ const STEP_FOR_STATUS: Record<string, OrderStep> = {
 /** Service message: on by default (order tracking switch), never capped. A pre-order gets its own "shipped". */
 async function notify(client: pg.PoolClient, orderId: number, step: OrderStep, preorderTitle?: string) {
   const { rows } = await client.query(
-    `SELECT o.device_id, o.name, o.image, d.language, d.alert_prefs FROM orders o JOIN devices d ON d.id = o.device_id WHERE o.id = $1`,
+    `SELECT o.device_id, o.name, o.image, o.customer_id, d.language, d.alert_prefs FROM orders o JOIN devices d ON d.id = o.device_id WHERE o.id = $1`,
     [orderId],
   );
   const order = rows[0];
@@ -49,9 +51,11 @@ async function notify(client: pg.PoolClient, orderId: number, step: OrderStep, p
   const language = order.language as Language;
   const { title, body } = preorderTitle ? preorderShippedMessage(preorderTitle, order.name, language) : orderMessage(step, order.name, language);
   await client.query(
-    `INSERT INTO notifications (device_id, kind, title, body, image, data, reason) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    // customer_id: the order's account. The notification centre shows the alert only while it is signed in
+    // (src/notification-centre.ts); the push itself is sent as before.
+    `INSERT INTO notifications (device_id, kind, title, body, image, data, reason, customer_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [order.device_id, kind, title, body, order.image, { type: kind, step, order: orderId, path: `app:/orders/${orderId}` },
-      { rule: kind, step, order: orderId }],
+      { rule: kind, step, order: orderId }, order.customer_id ?? null],
   );
 }
 
@@ -77,6 +81,12 @@ async function afterPurchase(client: pg.PoolClient, deviceId: string, orderId: n
   );
 }
 
+/** The order's shop account, or null (guest checkout). */
+function customerIdOf(order: OrderPayload): number | null {
+  const id = Number(order.customer?.id);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 /** orders/create: an order paid from the app's cart becomes trackable on that phone. */
 export async function handleOrderCreated(client: pg.PoolClient, order: OrderPayload) {
   if (!order.cart_token) return;
@@ -91,11 +101,12 @@ export async function handleOrderCreated(client: pg.PoolClient, order: OrderPayl
     .map((l) => l.title);
   const { rowCount } = await client.query(
     `INSERT INTO orders (id, device_id, name, status_url, total, currency, item_count, first_title, image, cancelled_at, created_at,
-       product_ids, preorder_titles)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (id) DO NOTHING`,
+       product_ids, preorder_titles, customer_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (id) DO NOTHING`,
     [order.id, deviceId, order.name, order.order_status_url, Math.round(Number(order.current_total_price) * 100), order.currency,
       order.line_items.reduce((n, l) => n + l.quantity, 0), rows[0].first_title ?? order.line_items[0]?.title ?? null,
-      rows[0].image ? imageUrl(rows[0].image, 600) : null, order.cancelled_at, order.created_at, productIds, preorderTitles],
+      rows[0].image ? imageUrl(rows[0].image, 600) : null, order.cancelled_at, order.created_at, productIds, preorderTitles,
+      customerIdOf(order)],
   );
   if (!rowCount) return; // Shopify retry
   // Bought: no "still thinking about it?" for this cart, even if the app never sees the emptied cart.
