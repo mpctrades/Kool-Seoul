@@ -1,14 +1,16 @@
 import { useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppBar } from '@/components/app-bar';
 import { SiteWebView, type SiteWebViewHandle } from '@/components/site-webview';
 import { Brand } from '@/constants/brand';
 import { isSignedIn } from '@/lib/account';
 import { cartVersion } from '@/lib/cart';
 import { wishlistVersion } from '@/lib/push-server';
-import { isSignInUrl } from '@/lib/site';
+import { isSignInUrl, pageKey, siteUrl } from '@/lib/site';
 
 type Props = {
   path: string;
@@ -23,12 +25,17 @@ type Props = {
    * 'wishlist-changed' (the wishlist changed elsewhere, or the page is over 10 minutes old, for fresh prices).
    */
   refreshOnFocus?: 'cart-changed' | 'wishlist-changed';
-  /** Native content above the page. */
+  /** iPhone, the app's bar above the page: the tab's name (without it, the shop's name with search and notifications). */
+  title?: string;
+  /** iPhone: native content between the bar and the page. */
   header?: ReactNode;
 };
 
 /** A tab showing one website page full-screen. Tapping the tab again brings back its first page. */
-export function WebTab({ path, backToPathFirst = false, refreshOnFocus, header }: Props) {
+export function WebTab({ path, backToPathFirst = false, refreshOnFocus, title, header }: Props) {
+  // iPhone: a back arrow in the bar on every page but the tab's first one.
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [onFirstPage, setOnFirstPage] = useState(true);
   const webview = useRef<SiteWebViewHandle>(null);
   const navigation = useNavigation();
   // The cart and wishlist as this tab last showed them, and when it last loaded its page.
@@ -71,8 +78,21 @@ export function WebTab({ path, backToPathFirst = false, refreshOnFocus, header }
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Brand.white }} edges={['top']}>
       <StatusBar style="dark" />
-      {header}
-      <SiteWebView ref={webview} path={path} backToPathFirst={backToPathFirst} />
+      {Platform.OS === 'ios' ? (
+        <>
+          <AppBar title={title} search={!title} bell={!title} onBack={canGoBack && !onFirstPage ? () => webview.current?.goBack() : undefined} />
+          {header}
+          <SiteWebView
+            ref={webview}
+            path={path}
+            backToPathFirst={backToPathFirst}
+            onCanGoBackChange={setCanGoBack}
+            onPageChange={(url) => setOnFirstPage(pageKey(url) === pageKey(siteUrl(path)))}
+          />
+        </>
+      ) : (
+        <SiteWebView ref={webview} path={path} backToPathFirst={backToPathFirst} />
+      )}
     </SafeAreaView>
   );
 }

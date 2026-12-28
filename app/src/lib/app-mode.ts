@@ -39,6 +39,36 @@ const APP_MODE_CSS =
 export const SUB_PAGE_SCRIPT = `document.documentElement.classList.add('ks-app-sub');`;
 
 /**
+ * iPhone only, on every store page, before APP_MODE_SCRIPT: the app has its own bars, search and menus, so the site's
+ * shipping bar and its whole header (logo, search, icons, mobile menu) are hidden. The pop-ups that matter (photo search,
+ * wishlist sign-in, cart) are outside the header and still work. The style goes on <html> at once: <head> does not
+ * exist yet, and waiting for it would flash the header. The cookie banner is left alone: the app does not ask for consent.
+ */
+const IOS_CSS = 'html.ks-ios .ks11-bar,html.ks-ios #shopify-section-header{display:none!important}';
+export const IOS_APP_SCRIPT = `(function () {
+  var root = document.documentElement;
+  if (!root) return;
+  root.classList.add('ks-ios');
+  if (document.getElementById('ks-ios-style')) return;
+  var s = document.createElement('style');
+  s.id = 'ks-ios-style';
+  s.textContent = ${JSON.stringify(IOS_CSS)};
+  root.appendChild(s);
+})();
+`;
+
+/** iPhone: opens the site's own "Search by photo" pop-up (its button is in the hidden header), once it is there. */
+export const PHOTO_SEARCH_SCRIPT = `(function () {
+  var tries = 0;
+  (function open() {
+    var b = document.querySelectorAll('.ks-sp-acts .ks-sp-b');
+    if (b.length) b[b.length - 1].click();
+    else if (++tries < 40) setTimeout(open, 250);
+  })();
+})();
+true;`;
+
+/**
  * Messages the page script below sends to the app (window.ReactNativeWebView.postMessage).
  * Kept next to the script that sends them; parsePageMessage() checks each one's shape.
  */

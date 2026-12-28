@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { t } from '@/lib/i18n';
@@ -139,7 +139,8 @@ export function PageSkeleton({ kind }: { kind: SkeletonKind }) {
   return (
     <View style={styles.container} accessible accessibilityRole="progressbar" accessibilityLabel={t('common.loading')}>
       <Animated.View style={[styles.content, { opacity: pulse }]}>
-        <View style={styles.searchBar} />
+        {/* iPhone: the site's search bar is hidden, the app has its own. */}
+        {Platform.OS !== 'ios' && <View style={styles.searchBar} />}
         <Body kind={kind} />
       </Animated.View>
     </View>

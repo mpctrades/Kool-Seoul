@@ -6,9 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { NotificationBell } from '@/components/app-bar';
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
-import { loadAlerts, useUnreadCount } from '@/lib/alerts';
+import { loadAlerts } from '@/lib/alerts';
 import { t } from '@/lib/i18n';
 import { openSitePage } from '@/lib/navigation';
 import { notificationState, turnOnNotifications } from '@/lib/notifications';
@@ -134,7 +135,7 @@ export function NativeWishlist() {
             <Text style={styles.count}>{handles.length === 1 ? t('wishlist.count1') : t('wishlist.countN', { n: handles.length })}</Text>
           )}
         </View>
-        <Bell />
+        <NotificationBell />
       </View>
       <FlatList
         ref={list}
@@ -242,29 +243,6 @@ function ProductRow({ handle, row, currency }: { handle: string; row: Row; curre
   );
 }
 
-/** Opens the notification centre; the pink number is the unread alerts. */
-function Bell() {
-  const unread = useUnreadCount();
-  return (
-    <Pressable
-      onPress={() => router.push('/notifications')}
-      hitSlop={12}
-      style={({ pressed }) => [styles.bell, pressed && { opacity: 0.6 }]}
-      accessibilityRole="button"
-      accessibilityLabel={unread ? t('centre.openUnread', { n: unread }) : t('centre.open')}
-    >
-      <Ionicons name="notifications-outline" size={24} color={Brand.ink} />
-      {unread > 0 && (
-        <View style={styles.bellBadge}>
-          <Text style={styles.bellBadgeText} maxFontSizeMultiplier={1.3}>
-            {unread > 99 ? '99+' : unread}
-          </Text>
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
 function Badge({ text, kind }: { text: string; kind: 'pink' | 'muted' }) {
   return (
     <View style={[styles.badge, kind === 'pink' ? { backgroundColor: Brand.pinkBg } : { backgroundColor: Brand.surface }]}>
@@ -301,9 +279,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.white },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },
   headerTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 10, flexShrink: 1 },
-  bell: { padding: 4 },
-  bellBadge: { position: 'absolute', top: -2, right: -4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: Brand.pink, alignItems: 'center', justifyContent: 'center' },
-  bellBadgeText: { color: Brand.white, fontSize: 10, fontWeight: '700' },
   title: { fontSize: 22, fontWeight: '800', color: Brand.ink },
   count: { fontSize: 14, fontWeight: '600', color: Brand.muted },
   content: { paddingHorizontal: 16, paddingBottom: 32 },

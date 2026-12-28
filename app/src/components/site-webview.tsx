@@ -13,7 +13,7 @@ import { useOnline } from '@/hooks/use-online';
 import { usePageSkeleton } from '@/hooks/use-page-skeleton';
 import { noteSignedIn } from '@/lib/account';
 import { noteCart, noteCustomerLink, noteWishlist } from '@/lib/push-server';
-import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, parsePageMessage, SUB_PAGE_SCRIPT } from '@/lib/app-mode';
+import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, parsePageMessage, IOS_APP_SCRIPT, SUB_PAGE_SCRIPT } from '@/lib/app-mode';
 import { checkoutLinkFor, noteCartReport } from '@/lib/cart';
 import { t } from '@/lib/i18n';
 import { decideLink, payingAfter } from '@/lib/links';
@@ -43,15 +43,20 @@ type Props = {
   onTitleChange?: (title: string) => void;
   /** A page opened over the tabs, under the app's title bar: the site's shipping bar and logo are hidden. */
   subPage?: boolean;
+  /** The address shown now, on each page change. */
+  onPageChange?: (url: string) => void;
+  /** A script run once, in the first page. */
+  firstPageScript?: string;
 };
 
 /**
  * The website in the app: one WebView with the app's rules for links, Back, loading, errors and offline.
  * The page talks to the app through APP_MODE_SCRIPT (lib/app-mode.ts); where links open: lib/links.ts.
  */
-export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWebView({ path, backToPathFirst = false, onCanGoBackChange, onTitleChange, subPage = false }, ref) {
+export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWebView({ path, backToPathFirst = false, onCanGoBackChange, onTitleChange, subPage = false, onPageChange, firstPageScript }, ref) {
   const webviewRef = useRef<WebView>(null);
-  const pageScript = subPage ? SUB_PAGE_SCRIPT + APP_MODE_SCRIPT : APP_MODE_SCRIPT;
+  const pageScript = Platform.OS === 'ios' ? IOS_APP_SCRIPT + APP_MODE_SCRIPT : subPage ? SUB_PAGE_SCRIPT + APP_MODE_SCRIPT : APP_MODE_SCRIPT;
+  const firstScriptSent = useRef(false);
   const navigation = useNavigation();
   const online = useOnline();
   const [source, setSource] = useState(() => ({ uri: startUrl(path) }));
@@ -213,6 +218,7 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
       onCanGoBackChange?.(nav.canGoBack);
     }
     currentUrl.current = nav.url;
+    onPageChange?.(nav.url);
     if (Platform.OS === 'ios') setSafariCheckout(checkoutLinkFor(nav.url));
     // A new page is loading: the old page's title no longer fits (the screen shows its menu name meanwhile).
     if (nav.loading) onTitleChange?.('');
@@ -260,6 +266,10 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
     switch (msg?.type) {
       case 'ready':
         scriptRunning.current = true;
+        if (firstPageScript && !firstScriptSent.current) {
+          firstScriptSent.current = true;
+          webviewRef.current?.injectJavaScript(firstPageScript);
+        }
         break;
       case 'customer':
         noteSignedIn(msg.signedIn);

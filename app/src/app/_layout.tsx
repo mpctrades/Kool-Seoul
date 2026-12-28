@@ -50,6 +50,8 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="web" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        {/* iPhone only: search. */}
+        <Stack.Screen name="search" options={{ headerShown: true, headerTintColor: Brand.ink }} />
         {/* iPhone only: notification centre and alert settings (the screens send Android back to the tabs). */}
         <Stack.Screen name="notifications" options={{ headerShown: true, headerTintColor: Brand.ink }} />
         <Stack.Screen name="alert-settings" options={{ headerShown: true, headerTintColor: Brand.ink }} />

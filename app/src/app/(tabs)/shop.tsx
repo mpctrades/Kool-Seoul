@@ -19,7 +19,7 @@ export default function ShopScreen() {
         <Text style={styles.logo}>
           Kool <Text style={{ color: Brand.pink }}>Seoul</Text>
         </Text>
-        <Pressable onPress={() => openPage('/search', t('shop.search'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('shop.search')}>
+        <Pressable onPress={() => (Platform.OS === 'ios' ? router.push('/search') : openPage('/search', t('shop.search')))} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('shop.search')}>
           <Ionicons name="search" size={22} color={Brand.ink} />
         </Pressable>
       </View>

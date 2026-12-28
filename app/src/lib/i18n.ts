@@ -199,6 +199,11 @@ const strings = {
     'orders.error': 'Couldn’t load your orders.',
     'orders.retry': 'Try again',
     'orders.unknown': 'This order isn’t on this iPhone. Orders show on the phone they were paid from.',
+    'search.placeholder': 'Product, brand or artist',
+    'search.photo': 'Search by photo',
+    'search.recent': 'Recent searches',
+    'search.clear': 'Clear',
+    'search.clearA11y': 'Clear recent searches',
   },
   ja: {
     'tabs.home': 'ホーム',
@@ -393,6 +398,11 @@ const strings = {
     'orders.error': 'ご注文を読み込めませんでした。',
     'orders.retry': '再試行',
     'orders.unknown': 'このiPhoneにはこのご注文がありません。ご注文は、お支払いに使った端末に表示されます。',
+    'search.placeholder': '商品・ブランド・アーティスト',
+    'search.photo': '写真で検索',
+    'search.recent': '最近の検索',
+    'search.clear': '消去',
+    'search.clearA11y': '最近の検索を消去',
   },
 } as const;
 
