@@ -23,9 +23,6 @@ export async function handleCustomerRedact(
     // Explicit, although the FK would also SET NULL when the customers row goes.
     unlinked = (await client.query('UPDATE devices SET customer_id = NULL WHERE customer_id = $1', [customerId])).rowCount ?? 0;
     await client.query('DELETE FROM customers WHERE id = $1', [customerId]);
-    // The account recorded on app orders and their alerts goes too (those alerts are then no longer shown).
-    await client.query('UPDATE orders SET customer_id = NULL WHERE customer_id = $1', [customerId]);
-    await client.query('UPDATE notifications SET customer_id = NULL WHERE customer_id = $1', [customerId]);
   }
   if (orders.length > 0) {
     ordersDeleted = (await client.query('DELETE FROM orders WHERE id = ANY($1::bigint[])', [orders])).rowCount ?? 0;

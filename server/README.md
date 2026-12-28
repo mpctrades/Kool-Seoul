@@ -101,21 +101,14 @@ Every request sends the install's random id in `x-install-id`.
 | PUT | `/api/wishlist` | `{ items: WishlistItem[] }` — full sync from the phone |
 | PATCH | `/api/wishlist/:productId/alerts` | `{ backInStock?, priceDrop? }` |
 | DELETE | `/api/wishlist/:productId` | |
-| GET | `/api/notifications` | notification centre: last 100 it may show, with `family`, `image`, `path`, `readAt`; `filter: 'account-v1'` |
-| POST | `/api/notifications/read` | `{ ids? }` — mark read (all when `ids` is left out), only among those the centre shows |
+| GET | `/api/notifications` | notification centre: last 100, with `family`, `image`, `path`, `readAt` |
+| POST | `/api/notifications/read` | `{ ids? }` — mark read (all when `ids` is left out) |
 | GET / PUT | `/api/preferences` | alert settings, one switch per family (PUT is partial) |
 
 `PUT /api/device` also takes the phone's `timezone` (IANA name) for "do not disturb", and optionally the signed customer
 message `customer: { customerId, ts, sig }` with `sig = HMAC-SHA256(APP_SECRET, "<customerId>:<ts>")` in lowercase hex,
 computed by the theme (Liquid `hmac_sha256`), valid 24 h (`src/customer-link.ts`). `APP_SECRET` (or the older name
 `MPC_APP_SECRET`) must equal the theme setting.
-
-Notification centre filter (`src/notification-centre.ts`, same rule for the list and both "read" calls): order alerts
-carry the shop account of their order (`notifications.customer_id`, from `orders.customer_id`) and are shown only while
-that account is linked to the phone; guest orders and older order alerts are never shown (their pushes are unchanged).
-Alerts skipped because they no longer held (sold out again, bought, deadline, caps) are left out; those skipped only
-because the phone has no push token are shown. Tests: `TEST_DATABASE_URL=postgres://localhost:5433/ks_app_dev npm test`
-(local `ks_app_dev` or `*_test` databases only; skipped without it).
 
 ## Scripts
 
