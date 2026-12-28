@@ -1,14 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ArtistAvatar, ConcertRow, FollowButton, ProductCard, RefreshFailed, SectionTitle } from '@/components/kpop';
+import { ArtistAlertSwitches } from '@/components/artist-alerts';
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
 import { t } from '@/lib/i18n';
-import { loadKpopGroup, useFollowedKeys, useKpopGroups, type KpopGroupPage, type KpopProduct } from '@/lib/kpop';
+import { loadKpopGroup, saveArtistAlert, useFollowedKeys, useKpopGroups, type ArtistAlertKey, type KpopGroupPage, type KpopProduct } from '@/lib/kpop';
 import { notificationState, turnOnNotifications } from '@/lib/notifications';
 
 /** An artist's page: iPhone only (from the K-pop tab and from K-pop alerts). */
@@ -28,22 +29,43 @@ function ArtistScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [alerts, setAlerts] = useState<'on' | 'ask' | 'settings'>('on');
 
+  const [saveFailed, setSaveFailed] = useState(false);
+  // Goes up with each switch tap: a page asked for before the tap does not put the old value back.
+  const taps = useRef(0);
+
   const load = useCallback(
-    () =>
-      loadKpopGroup(key).then(
+    () => {
+      const before = taps.current;
+      return loadKpopGroup(key).then(
         (p) => {
-          setPage(p);
+          setPage((shown) =>
+            before !== taps.current && p !== 'unknown' && shown && shown !== 'unknown' ? { ...p, alerts: shown.alerts } : p,
+          );
           setStatus('ok');
         },
         () => setStatus('error'),
-      ),
+      );
+    },
     [key],
   );
+  const toggleAlert = (alert: ArtistAlertKey, value: boolean) => {
+    const show = (v: boolean) =>
+      setPage((p) => (p && p !== 'unknown' && p.alerts ? { ...p, alerts: { ...p.alerts, [alert]: v } } : p));
+    const tap = ++taps.current;
+    setSaveFailed(false);
+    show(value);
+    saveArtistAlert(key, alert, value).catch(() => {
+      setSaveFailed(true);
+      // Tapped again since: that tap decides what is shown.
+      if (tap === taps.current) show(!value);
+    });
+  };
   const checkAlerts = useCallback(() => void notificationState().then(setAlerts), []);
 
   useEffect(() => {
     void load();
-  }, [load]);
+    // Following or unfollowing resets this artist's alert switches on the server.
+  }, [load, followed]);
   useFocusEffect(checkAlerts);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && checkAlerts());
@@ -87,7 +109,7 @@ function ArtistScreen() {
                 </Text>
               )}
               {!!name && <FollowButton name={name} groupKey={key} followed={followed} large />}
-              <Text style={styles.hint}>{t('kpop.followHint')}</Text>
+              {!(followed && data?.alerts) && <Text style={styles.hint}>{t('kpop.followHint')}</Text>}
               {followed && alerts !== 'on' && (
                 <View style={styles.banner}>
                   <Ionicons name="notifications-outline" size={20} color={Brand.pink} />
@@ -103,6 +125,8 @@ function ArtistScreen() {
                 </View>
               )}
             </View>
+
+            {followed && data?.alerts && <ArtistAlertSwitches alerts={data.alerts} failed={saveFailed} onChange={toggleAlert} />}
 
             {status === 'error' && !data ? (
               <Message icon="cloud-offline-outline" text={t('kpop.error')} retry={() => void load()} />

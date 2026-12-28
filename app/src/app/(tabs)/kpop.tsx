@@ -18,10 +18,12 @@ export default function KpopTab() {
   return <KpopScreen />;
 }
 
+const openShop = () => openSitePage('/collections/k-pop', t('kpop.title'));
 const openArtist = (key: string) => router.push({ pathname: '/artist/[key]', params: { key } });
 
 function KpopScreen() {
-  const { groups, status } = useKpopGroups();
+  const { groups, status, failed } = useKpopGroups();
+  const hasArtists = !!groups?.length;
   const followed = useFollowedKeys();
   const online = useOnline();
   const [query, setQuery] = useState('');
@@ -85,10 +87,10 @@ function KpopScreen() {
 
   const header = (
     <View style={styles.headerContent}>
-      {!online && groups && <Text style={styles.notice}>{t('kpop.offline')}</Text>}
-      {online && groups && (status === 'error' || (concertsFailed && !!followedKey)) && <RefreshFailed />}
+      {!online && hasArtists && <Text style={styles.notice}>{t('kpop.offline')}</Text>}
+      {online && hasArtists && (status === 'error' || (concertsFailed && !!followedKey)) && <RefreshFailed />}
 
-      {!searching && (
+      {hasArtists && !searching && (
         <View>
           <SectionTitle title={t('kpop.myArtists')} />
           {mine.length ? (
@@ -120,7 +122,7 @@ function KpopScreen() {
         </View>
       )}
 
-      {!!groups?.length && (
+      {hasArtists && (
         <View>
           <SectionTitle title={t('kpop.allArtists')} />
           <View style={styles.search}>
@@ -155,9 +157,12 @@ function KpopScreen() {
         <Text style={styles.title} accessibilityRole="header">
           {t('kpop.title')}
         </Text>
-        <Pressable onPress={() => openSitePage('/collections/k-pop', t('kpop.title'))} hitSlop={10} accessibilityRole="link">
-          <Text style={styles.shopLink}>{t('kpop.shopKpop')}</Text>
-        </Pressable>
+        {/* With no artists, the button in the middle of the screen says it instead. */}
+        {hasArtists && (
+          <Pressable onPress={openShop} hitSlop={10} accessibilityRole="link">
+            <Text style={styles.shopLink}>{t('kpop.shopKpop')}</Text>
+          </Pressable>
+        )}
       </View>
       <FlatList
         ref={list}
@@ -171,7 +176,7 @@ function KpopScreen() {
         ListHeaderComponent={header}
         renderItem={({ item }) => <ArtistRow group={item} followed={followed.includes(item.key)} />}
         ItemSeparatorComponent={Separator}
-        ListEmptyComponent={<Empty status={status} loaded={groups !== null} query={q ? query.trim() : ''} />}
+        ListEmptyComponent={<Empty loading={status === 'loading' || status === 'idle'} loaded={groups !== null} failed={failed} query={q ? query.trim() : ''} />}
       />
     </SafeAreaView>
   );
@@ -201,31 +206,31 @@ function Separator() {
   return <View style={styles.separator} />;
 }
 
-function Empty({ status, loaded, query }: { status: string; loaded: boolean; query: string }) {
+/** No artists to list: loading, an error with "Try again", or none in the shop. The shop's K-pop page is always one tap away. */
+function Empty({ loading, loaded, failed, query }: { loading: boolean; loaded: boolean; failed: boolean; query: string }) {
   if (query) return <Text style={styles.emptyText}>{t('kpop.noMatch', { q: query })}</Text>;
-  if (!loaded && status !== 'error') {
+  if (loading && (!loaded || failed)) {
     return (
       <View style={styles.empty}>
         <Text style={styles.emptyText}>{t('common.loading')}…</Text>
       </View>
     );
   }
-  const failed = status === 'error' && !loaded;
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
-        <Ionicons name="musical-notes-outline" size={40} color={Brand.pink} />
+        <Ionicons name={failed ? 'cloud-offline-outline' : 'musical-notes-outline'} size={40} color={Brand.pink} />
       </View>
-      <Text style={styles.emptyTitle}>{failed ? t('kpop.error') : t('kpop.empty')}</Text>
-      {failed ? (
+      <Text style={styles.emptyTitle}>{failed ? t('kpop.error') : t('kpop.noArtists')}</Text>
+      <Text style={styles.emptyHint}>{failed ? t('kpop.errorHint') : t('kpop.noArtistsHint')}</Text>
+      {failed && (
         <Pressable onPress={() => void loadKpopGroups()} style={({ pressed }) => [styles.button, pressed && { opacity: 0.8 }]} accessibilityRole="button">
           <Text style={styles.buttonText}>{t('kpop.retry')}</Text>
         </Pressable>
-      ) : (
-        <Pressable onPress={() => openSitePage('/collections/k-pop', t('kpop.title'))} style={({ pressed }) => [styles.button, pressed && { opacity: 0.8 }]} accessibilityRole="link">
-          <Text style={styles.buttonText}>{t('kpop.shopKpop')}</Text>
-        </Pressable>
       )}
+      <Pressable onPress={openShop} style={({ pressed }) => [styles.button, failed && styles.buttonLight, pressed && { opacity: 0.8 }]} accessibilityRole="link">
+        <Text style={[styles.buttonText, failed && { color: Brand.pink }]}>{t('kpop.shopKpop')}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -254,7 +259,9 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', paddingVertical: 40, gap: 12 },
   emptyIcon: { width: 88, height: 88, borderRadius: 44, backgroundColor: Brand.pinkBg, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { fontSize: 17, fontWeight: '700', color: Brand.ink, textAlign: 'center' },
+  emptyHint: { fontSize: 14, color: Brand.muted, textAlign: 'center', paddingHorizontal: 16 },
   emptyText: { fontSize: 15, color: Brand.muted, textAlign: 'center', paddingVertical: 20 },
   button: { marginTop: 4, backgroundColor: Brand.pink, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 999 },
+  buttonLight: { backgroundColor: Brand.white, borderWidth: 1.5, borderColor: Brand.pink },
   buttonText: { color: Brand.white, fontWeight: '700' },
 });

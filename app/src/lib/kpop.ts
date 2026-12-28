@@ -1,7 +1,8 @@
 /**
  * K-pop (iPhone only): the shop's K-pop artists, the ones this phone follows, artist pages and concerts, from the
  * Kool Seoul server (server/src/kpop-api.ts). Following an artist is what turns on its alerts (new releases,
- * pre-orders, concerts); the two K-pop switches in Alert settings turn each kind on or off for all artists.
+ * pre-orders, concerts); the two K-pop switches in Alert settings turn each kind on or off for all artists, and each
+ * artist page has its own switches (kept by the server; hidden with a server that does not have them yet).
  *
  * The followed list is kept on the phone and sent whole to the server (PUT /api/kpop/follows), as the server
  * expects: a tap works offline and is sent when the server can be reached. The artist list is kept on the phone
@@ -34,7 +35,16 @@ export type KpopProduct = {
   price: number;
   available: boolean;
   preorder: boolean;
+  /** Last day to pre-order ("2027-01-15", the day in Seoul); null = not known. Older servers do not send it. */
+  preorderEnd?: string | null;
+  /** The currency of `price`, copied from the answer it came in. */
+  currency?: string;
 };
+
+/** Alert switches of one followed artist, in the server's names (server/src/artist-alerts.ts). */
+export const ARTIST_ALERT_KEYS = ['releases', 'preorderLastDay', 'merch', 'backInStock'] as const;
+export type ArtistAlertKey = (typeof ARTIST_ALERT_KEYS)[number];
+export type ArtistAlerts = Record<ArtistAlertKey, boolean>;
 
 export type KpopConcert = {
   id: string;
@@ -45,7 +55,7 @@ export type KpopConcert = {
   venue: string | null;
   startsAt: string;
   ticketUrl: string | null;
-  lightstick: { handle: string; title: string; image: string | null; price: number } | null;
+  lightstick: { handle: string; title: string; image: string | null; price: number; currency?: string } | null;
 };
 
 export type KpopGroupPage = {
@@ -53,6 +63,9 @@ export type KpopGroupPage = {
   name: string;
   image: string | null;
   followed: boolean;
+  /** null = not followed; missing = a server without these switches. */
+  alerts?: ArtistAlerts | null;
+  currency?: string;
   preorders: KpopProduct[];
   latest: KpopProduct[];
   lightsticks: KpopProduct[];
@@ -142,7 +155,8 @@ function adoptServerFollows(keys: string[]) {
 }
 
 // ---- Artist list --------------------------------------------------------------------------------------------
-type GroupsState = { groups: KpopGroup[] | null; status: 'idle' | 'loading' | 'error' | 'ok' };
+/** `failed`: the last finished load failed (still true while trying again). */
+type GroupsState = { groups: KpopGroup[] | null; status: 'idle' | 'loading' | 'error' | 'ok'; failed: boolean };
 const groupsFile = new File(Paths.document, 'kpop-groups.json');
 
 function loadGroupsCopy(): KpopGroup[] | null {
@@ -155,7 +169,7 @@ function loadGroupsCopy(): KpopGroup[] | null {
   }
 }
 
-let groupsState: GroupsState = { groups: loadGroupsCopy(), status: 'idle' };
+let groupsState: GroupsState = { groups: loadGroupsCopy(), status: 'idle', failed: false };
 const groupListeners = new Set<() => void>();
 function setGroupsState(next: GroupsState) {
   groupsState = next;
@@ -185,9 +199,9 @@ export function loadKpopGroups(): Promise<void> {
       try {
         groupsFile.write(JSON.stringify(groups));
       } catch {}
-      setGroupsState({ groups, status: 'ok' });
+      setGroupsState({ groups, status: 'ok', failed: false });
     } catch {
-      setGroupsState({ ...groupsState, status: 'error' });
+      setGroupsState({ ...groupsState, status: 'error', failed: true });
     } finally {
       loadingGroups = null;
     }
@@ -197,28 +211,70 @@ export function loadKpopGroups(): Promise<void> {
 
 // ---- Artist page and concerts -------------------------------------------------------------------------------
 export async function loadKpopGroup(key: string): Promise<KpopGroupPage | 'unknown'> {
+  // A follow or a switch changed just before goes first, so the page comes back with it.
+  await sendFollows();
+  await savingAlerts;
   try {
-    return await callServer<KpopGroupPage>('GET', `/api/kpop/groups/${encodeURIComponent(key)}`);
+    const page = await callServer<KpopGroupPage>('GET', `/api/kpop/groups/${encodeURIComponent(key)}`);
+    const { currency } = page;
+    const priced = (list: KpopProduct[]) => list.map((p) => ({ ...p, currency }));
+    return {
+      ...page,
+      preorders: priced(page.preorders),
+      latest: priced(page.latest),
+      lightsticks: priced(page.lightsticks),
+      concerts: page.concerts.map((c) => withCurrency(c, currency)),
+    };
   } catch (e) {
     if (e instanceof Error && /: 404$/.test(e.message)) return 'unknown';
     throw e;
   }
 }
 
+function withCurrency(c: KpopConcert, currency: string | undefined): KpopConcert {
+  return c.lightstick ? { ...c, lightstick: { ...c.lightstick, currency } } : c;
+}
+
 /** Upcoming concerts of followed artists, or of all artists. */
 export async function loadKpopConcerts(all: boolean): Promise<KpopConcert[]> {
   await sendFollows();
-  return (await callServer<{ concerts: KpopConcert[] }>('GET', `/api/kpop/concerts${all ? '?all=1' : ''}`)).concerts;
+  const { concerts, currency } = await callServer<{ concerts: KpopConcert[]; currency?: string }>('GET', `/api/kpop/concerts${all ? '?all=1' : ''}`);
+  return concerts.map((c) => withCurrency(c, currency));
+}
+
+let savingAlerts: Promise<unknown> = Promise.resolve();
+/** Saves one alert switch of a followed artist; rejects when the server did not take it. One at a time, in order. */
+export function saveArtistAlert(key: string, alert: ArtistAlertKey, value: boolean): Promise<void> {
+  const save = savingAlerts.then(async () => {
+    await sendFollows(); // the server must know the artist is followed
+    await callServer('PATCH', `/api/kpop/follows/${encodeURIComponent(key)}/alerts`, { [alert]: value });
+  });
+  savingAlerts = save.catch(() => {});
+  return save;
 }
 
 // ---- Display -------------------------------------------------------------------------------------------------
-/** Prices from the server are in the shop's currency (US dollars). */
-export function kpopPrice(cents: number) {
+/** Prices are in the shop's currency, sent by the server (US dollars with an older one). */
+export function kpopPrice(cents: number, currency = 'USD') {
   try {
-    return new Intl.NumberFormat(language === 'ja' ? 'ja-JP' : 'en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+    return new Intl.NumberFormat(language === 'ja' ? 'ja-JP' : 'en-US', { style: 'currency', currency }).format(cents / 100);
   } catch {
-    return `$${(cents / 100).toFixed(2)}`;
+    return `${currency === 'USD' ? '$' : `${currency} `}${(cents / 100).toFixed(2)}`;
   }
+}
+
+const SEOUL_MS = 9 * 3600_000;
+/** Days left to pre-order, counted in Seoul days as the shop does: 0 = today is the last day. null = not known, or over. */
+export function preorderDaysLeft(end: string | null | undefined, now = Date.now()): number | null {
+  const last = /^\d{4}-\d{2}-\d{2}$/.test(end ?? '') ? Date.parse(`${end}T00:00:00Z`) : NaN;
+  if (Number.isNaN(last)) return null;
+  const days = Math.round(last / 86400_000) - Math.floor((now + SEOUL_MS) / 86400_000);
+  return days >= 0 ? days : null;
+}
+
+/** The last day of a pre-order, "15 Jan", in the phone's language. */
+export function preorderDate(end: string) {
+  return new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${end}T00:00:00Z`));
 }
 
 /** "Sat 14 Mar 2026" in the phone's language. */

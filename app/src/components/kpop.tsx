@@ -4,7 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { language, t } from '@/lib/i18n';
-import { concertDate, kpopPrice, setFollowed, type KpopConcert, type KpopProduct } from '@/lib/kpop';
+import { concertDate, kpopPrice, preorderDate, preorderDaysLeft, setFollowed, type KpopConcert, type KpopProduct } from '@/lib/kpop';
 import { openSitePage } from '@/lib/navigation';
 
 /** Round artist picture (a product photo: the shop has no artist photos), or the initial when there is none. */
@@ -38,12 +38,16 @@ export function FollowButton({ name, groupKey, followed, large }: { name: string
 
 /** A product in a horizontal row; opens its page on the website. */
 export function ProductCard({ product }: { product: KpopProduct }) {
+  const price = kpopPrice(product.price, product.currency);
+  const end = product.available && product.preorder ? product.preorderEnd : null;
+  const days = preorderDaysLeft(end);
+  const endText = !end || days === null ? null : days === 0 ? t('kpop.endsToday') : t('kpop.endsOn', { date: preorderDate(end) });
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}
       onPress={() => openSitePage(`/products/${product.handle}`, product.title)}
       accessibilityRole="link"
-      accessibilityLabel={`${product.title}, ${kpopPrice(product.price)}${!product.available ? `, ${t('kpop.soldOut')}` : ''}`}
+      accessibilityLabel={[product.title, price, !product.available ? t('kpop.soldOut') : product.preorder ? t('kpop.preorderBadge') : null, endText].filter(Boolean).join(', ')}
     >
       <View style={styles.cardImageBox}>
         {product.image ? (
@@ -56,11 +60,19 @@ export function ProductCard({ product }: { product: KpopProduct }) {
             <Text style={styles.badgeText}>{product.available ? t('kpop.preorderBadge') : t('kpop.soldOut')}</Text>
           </View>
         )}
+        {days !== null && (
+          <View style={styles.dday}>
+            <Text style={styles.badgeText} maxFontSizeMultiplier={1.4}>
+              {days === 0 ? 'D-DAY' : `D-${days}`}
+            </Text>
+          </View>
+        )}
       </View>
       <Text style={styles.cardTitle} numberOfLines={2}>
         {product.title}
       </Text>
-      <Text style={styles.cardPrice}>{kpopPrice(product.price)}</Text>
+      <Text style={styles.cardPrice}>{price}</Text>
+      {endText && <Text style={styles.cardEnd}>{endText}</Text>}
     </Pressable>
   );
 }
@@ -97,7 +109,7 @@ export function ConcertRow({ concert, showArtist, highlighted, onArtist }: { con
         {lightstick && (
           <Pressable onPress={() => openSitePage(`/products/${lightstick.handle}`, lightstick.title)} accessibilityRole="link" hitSlop={6}>
             <Text style={styles.lightstick} numberOfLines={1}>
-              {t('kpop.lightstickFor', { title: lightstick.title })} · {kpopPrice(lightstick.price)}
+              {t('kpop.lightstickFor', { title: lightstick.title })} · {kpopPrice(lightstick.price, lightstick.currency)}
             </Text>
           </Pressable>
         )}
@@ -151,6 +163,8 @@ const styles = StyleSheet.create({
   cardImage: { width: '100%', height: '100%' },
   badge: { position: 'absolute', top: 8, left: 8, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   badgeText: { color: Brand.white, fontSize: 11, fontWeight: '700' },
+  dday: { position: 'absolute', bottom: 8, left: 8, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: Brand.ink },
+  cardEnd: { fontSize: 12, color: Brand.muted },
   cardTitle: { fontSize: 13, fontWeight: '600', color: Brand.ink },
   cardPrice: { fontSize: 13, fontWeight: '800', color: Brand.ink },
   concert: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
