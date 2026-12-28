@@ -8,6 +8,7 @@ import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTyp
 import { CheckoutInSafari } from '@/components/checkout-in-safari';
 import { PageErrorScreen } from '@/components/page-error-screen';
 import { PageSkeleton } from '@/components/page-skeleton';
+import { ProductPanel } from '@/components/product-panel';
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
 import { usePageSkeleton } from '@/hooks/use-page-skeleton';
@@ -18,7 +19,7 @@ import { checkoutLinkFor, noteCartReport } from '@/lib/cart';
 import { t } from '@/lib/i18n';
 import { decideLink, payingAfter } from '@/lib/links';
 import { noteWishlistSize } from '@/lib/notifications';
-import { isSiteUrl, isWebUrl, pageKey, siteUrl, startUrl } from '@/lib/site';
+import { isSiteUrl, isWebUrl, pageKey, productHandleOf, siteUrl, startUrl } from '@/lib/site';
 import { noteWishlistReport, registerWishlistPage } from '@/lib/wishlist';
 
 /** No answer from the page to Back within this time (busy or still loading): the app goes back itself. */
@@ -67,6 +68,9 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
   const skeleton = usePageSkeleton(source.uri);
   // iPhone, on the checkout page: the address that opens it in Safari (CheckoutInSafari).
   const [safariCheckout, setSafariCheckout] = useState<string | null>(null);
+
+  // iPhone, on a product's page: the product, for the panel under it.
+  const [product, setProduct] = useState<string | null>(null);
 
   // Read by callbacks that outlive a render (Back button, timers).
   const currentUrl = useRef(source.uri);
@@ -219,7 +223,10 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
     }
     currentUrl.current = nav.url;
     onPageChange?.(nav.url);
-    if (Platform.OS === 'ios') setSafariCheckout(checkoutLinkFor(nav.url));
+    if (Platform.OS === 'ios') {
+      setSafariCheckout(checkoutLinkFor(nav.url));
+      setProduct(productHandleOf(nav.url));
+    }
     // A new page is loading: the old page's title no longer fits (the screen shows its menu name meanwhile).
     if (nav.loading) onTitleChange?.('');
     else if (nav.title && !isWebUrl(nav.title)) onTitleChange?.(nav.title.replace(/\s*[–|-]\s*Kool Seoul\s*$/i, '').trim());
@@ -385,6 +392,7 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
       ) : (
         webview
       )}
+      {product && !skeleton.kind && !failed && online && <ProductPanel key={product} handle={product} run={(js) => webviewRef.current?.injectJavaScript(js)} />}
       {safariCheckout && !failed && online && (
         // Closed again, paid or not: the cart page shows what is left to buy.
         <CheckoutInSafari url={safariCheckout} onClosed={() => navigate(startUrl('/cart'))} />

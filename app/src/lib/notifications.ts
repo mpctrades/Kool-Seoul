@@ -198,6 +198,11 @@ export async function noteWishlistSize(size: number) {
   if (added) await explainThenAsk('wishlist');
 }
 
+/** iPhone only: an alert switched on for a product already saved. */
+export async function askOnProductAlert() {
+  await explainThenAsk('wishlist');
+}
+
 /** iPhone only: the first artist followed explains alerts, then asks. */
 export async function askOnFollow() {
   await explainThenAsk('follow');

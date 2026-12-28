@@ -13,6 +13,7 @@ import { Platform } from 'react-native';
 
 import { SITE_URL } from '@/constants/brand';
 import { language } from '@/lib/i18n';
+import { alertsOf, setAlertsOf, type ProductAlertKey, type ProductAlerts } from '@/lib/product-alerts';
 
 /**
  * Development builds only: a test server on the developer's Mac instead of the live one, set in app/.env.local
@@ -149,7 +150,7 @@ async function ready() {
  * A call to the server for the app's own screens (notification centre, alert settings), once this install is
  * registered. Unlike the background calls above, it throws on failure so the screen can say so.
  */
-export async function callServer<T>(method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+export async function callServer<T>(method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   if (!(await ready())) throw new Error('not registered');
   return (await call(method, path, body)) as T;
 }
@@ -189,7 +190,15 @@ export function noteWishlist(handles: string[]) {
   const key = list.join(',');
   if (seenKey !== undefined && key !== seenKey) version++;
   seenKey = key;
-  if (key === lastSent) return;
+  if (key === lastSent) {
+    // iPhone: a product removed and saved again at once. The removal still waiting must not go, and the product may
+    // have other alerts than before.
+    if (Platform.OS === 'ios') {
+      clearTimeout(timer);
+      void sendChangedAlerts(list);
+    }
+    return;
+  }
   clearTimeout(timer);
   timer = setTimeout(() => void syncWishlist(list, key), 1500);
 }
@@ -226,7 +235,7 @@ async function wishlistItem(handle: string, seen: Record<string, Seen>, now: str
     addedAt: first.addedAt,
     variantTitle: variants.length > 1 ? (v.title ?? null) : null,
     vendor: p.vendor ?? null,
-    alerts: { backInStock: true, priceDrop: true },
+    alerts: alertsOf(handle),
   };
 }
 
@@ -245,7 +254,7 @@ async function syncWishlist(handles: string[], key: string) {
         // Not read this time: what the server already has stays. Never sent before: the whole sync waits for the
         // next report rather than leave the product out (the server would delete it).
         if (!sent[handle]) return;
-        item = sent[handle];
+        item = { ...sent[handle], alerts: alertsOf(handle) };
       }
       if (item !== 'gone') items.push(item);
     }
@@ -257,9 +266,55 @@ async function syncWishlist(handles: string[], key: string) {
     try {
       sentFile.write(JSON.stringify(Object.fromEntries(items.map((i) => [i.handle, i]))));
     } catch {}
+    // A switch changed while this was being sent (iPhone): the server gets the latest choice.
+    for (const i of items) if (i.alerts !== alertsOf(i.handle)) await sendAlerts(i);
     lastSent = key;
   } catch {
     // Tried again at the next report.
+  }
+}
+
+async function sendAlerts(item: SentItem) {
+  const alerts = alertsOf(item.handle);
+  await call('PATCH', `/api/wishlist/${item.productId}/alerts`, alerts);
+  const sent = loadSent();
+  if (!sent[item.handle]) return;
+  sent[item.handle].alerts = alerts;
+  try {
+    sentFile.write(JSON.stringify(sent));
+  } catch {}
+}
+
+/** The alerts the server does not have yet, for the products already sent. Silent: tried again at the next report. */
+async function sendChangedAlerts(handles: string[]) {
+  const sent = loadSent();
+  const changed = handles.flatMap((h) => {
+    const had = sent[h]?.alerts as ProductAlerts | undefined;
+    const want = alertsOf(h);
+    return had && (had.backInStock !== want.backInStock || had.priceDrop !== want.priceDrop) ? [sent[h]] : [];
+  });
+  if (!changed.length) return;
+  try {
+    if (!(await ready())) return;
+    for (const item of changed) await sendAlerts(item);
+  } catch {}
+}
+
+/**
+ * One alert of one saved product, on or off (iPhone). A product the server does not have yet gets it with the next
+ * wishlist sync, seconds after it is saved. Throws, with the switch put back, when the server did not take it.
+ */
+export async function saveProductAlert(handle: string, key: ProductAlertKey, on: boolean) {
+  const before = alertsOf(handle)[key];
+  setAlertsOf(handle, { ...alertsOf(handle), [key]: on });
+  const item = loadSent()[handle];
+  if (!item) return;
+  try {
+    if (!(await ready())) throw new Error('not registered');
+    await sendAlerts(item);
+  } catch (e) {
+    setAlertsOf(handle, { ...alertsOf(handle), [key]: before });
+    throw e;
   }
 }
 

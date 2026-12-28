@@ -17,6 +17,7 @@ import { useSyncExternalStore } from 'react';
 
 import { SITE_HOST } from '@/constants/brand';
 import { language } from '@/lib/i18n';
+import { forgetAlertsOf } from '@/lib/product-alerts';
 import { noteWishlist } from '@/lib/push-server';
 import { hostOf, siteUrl } from '@/lib/site';
 
@@ -133,6 +134,7 @@ export function noteWishlistReport(handles: string[], pageUrl: string, run: (js:
   const same = fresh && list.length === reported.length && list.every((h, i) => h === reported[i]);
   fresh = true;
   if (same && !stillThere.length) return;
+  forgetAlertsOf(reported.filter((h) => !list.includes(h)));
   reported = list;
   changed();
 }
@@ -141,9 +143,32 @@ export function noteWishlistReport(handles: string[], pageUrl: string, run: (js:
 export function removeFromWishlist(handle: string) {
   if (!reported.includes(handle) || pending.has(handle)) return;
   pending.add(handle);
+  forgetAlertsOf([handle]);
   changed();
   noteWishlist(reported.filter((h) => !pending.has(h)));
   sendRemovals();
+}
+
+/**
+ * Saves the product of the page shown, through `run` (a script in that page): the page's own heart is tapped, so the
+ * website's rules apply (it asks guests to sign in, and keeps the account's list up to date). The page then reports
+ * the new list. Nothing is saved when the shopper does not sign in.
+ */
+export function saveOnPage(handle: string, run: (js: string) => void) {
+  // Removed a moment ago and not yet confirmed: simply keep it.
+  if (pending.delete(handle)) changed();
+  run(`(function () {
+  var h = ${JSON.stringify(handle)}, tries = 0;
+  (function save() {
+    try {
+      var a = JSON.parse(localStorage.getItem(${JSON.stringify(WL_KEY)}) || '[]');
+      if (Array.isArray(a) && a.some(function (i) { return i && i.h === h; })) { window.dispatchEvent(new StorageEvent('storage', { key: ${JSON.stringify(WL_KEY)} })); return; }
+    } catch (e) {}
+    var list = document.querySelectorAll('.mpcwl-h');
+    for (var i = 0; i < list.length; i++) if (list[i].getAttribute('data-h') === h) { list[i].click(); return; }
+    if (++tries < 12) setTimeout(save, 250);
+  })();
+})(); true;`);
 }
 
 // ---- Product details ----------------------------------------------------------------------------------------

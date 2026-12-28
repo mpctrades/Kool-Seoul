@@ -64,6 +64,14 @@ export function pageKey(url: string) {
   }
 }
 
+/** The product a store page shows ("/ja/collections/x/products/y" → "y"), or null on any other page. */
+export function productHandleOf(url: string): string | null {
+  if (hostOf(url) !== SITE_HOST) return null;
+  const handle = /^(?:\/collections\/[^/]+)?\/products\/([^/]+)\/?$/.exec(withoutLanguage(new URL(url).pathname))?.[1];
+  // Shopify's handles outside plain letters (Korean, Japanese) are not followed by the wishlist alerts either.
+  return handle && /^[a-z0-9][a-z0-9-]{0,254}$/i.test(handle) ? handle : null;
+}
+
 /**
  * A sign-in page: the shop's login redirect, Shopify's customer-account sign-in (account.koolseoul.com),
  * or the Shop app's sign-in. Seen on the Account tab, it may be out of date (signed in since on another tab).
