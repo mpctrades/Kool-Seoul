@@ -63,6 +63,9 @@ Differences from Android (all behind `Platform.OS === 'ios'`):
   (`app:/concerts?focus=<id>`). Alert settings has the two K-pop switches. The followed list is kept on the phone and
   sent with `PUT /api/kpop/follows`. The screens are empty until the server runs with `KPOP_ENABLED=1`.
   The brief asks for five tabs (no Cart); the app has six on iPhone for now, Cart kept until the team decides.
+- Order tracking (`app/src/app/orders.tsx`, `app/src/app/order/[id].tsx`, `app/src/lib/orders.ts`): "My orders" on top of the
+  Account tab lists the orders paid from the app on this phone (`GET /api/orders`); each one shows its steps and parcels,
+  with the carrier's page. Order alerts (`app:/orders/<id>`) open it. Orders follow the phone, not the shop account.
 - On the checkout page, a "Pay in Safari" bar opens the same checkout in a Safari sheet, in case Apple Pay or PayPal
   does not work in the page (`checkout-in-safari.tsx`). It uses Shopify's cart link, because the checkout's own address
   only works with the app's cookies. Not shown for "Buy it now".

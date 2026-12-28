@@ -56,6 +56,9 @@ export default function RootLayout() {
         {/* iPhone only: K-pop artist pages and the concert calendar. */}
         <Stack.Screen name="artist/[key]" options={{ headerShown: true, headerTintColor: Brand.ink }} />
         <Stack.Screen name="concerts" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        {/* iPhone only: the app's orders and where each one is. */}
+        <Stack.Screen name="orders" options={{ headerShown: true, headerTintColor: Brand.ink }} />
+        <Stack.Screen name="order/[id]" options={{ headerShown: true, headerTintColor: Brand.ink }} />
         {/* iPhone only: explains alerts before the phone's permission prompt. */}
         <Stack.Screen name="alerts-intro" options={{ presentation: 'modal' }} />
       </Stack>
