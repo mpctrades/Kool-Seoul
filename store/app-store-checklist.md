@@ -125,8 +125,8 @@ One held back shows in the notification centre when the account signs back in. N
 Before the deploy, check on the live server that signed-in phones are linked (`devices.customer_id`) and that recent
 orders have a `customer_id`: orders from before migration `019` have none, so they get no more pushes.
 
-**Still open**: the My orders screen (iPhone, `GET /api/orders`) lists every order paid on the phone, whoever is
-signed in. The privacy text says so.
+**My orders** (iPhone, `GET /api/orders`) follows the same rule since 30 Dec: only the orders of the account signed in,
+no guest orders. The filter is on the server, so it needs the same deploy, before the iPhone app is released.
 
 ### Account deletion (guideline 5.1.1(v))
 

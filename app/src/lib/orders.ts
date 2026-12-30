@@ -1,10 +1,14 @@
 /**
  * Orders paid from the app's cart on this phone (iPhone only), from the Kool Seoul server (GET /api/orders and
  * /api/orders/<id>, server/src/orders-api.ts), which follows Shopify's orders and parcels. Orders made on the website
- * in a browser are not known there. Nothing is kept on the phone: an order names what somebody bought.
+ * in a browser are not known there. Only the orders of the account signed in now: the server filters them, and the screens
+ * wait for a store page to say who that is (components/orders.tsx, ForAccount). Nothing is kept on the phone: an order names what somebody bought.
  */
+import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+
 import { language, type StringKey } from '@/lib/i18n';
-import { callServer } from '@/lib/push-server';
+import { callServer, currentCustomerId, onAccountChange } from '@/lib/push-server';
 
 const STEPS = ['confirmed', 'shipped', 'out_for_delivery', 'delivered', 'problem', 'cancelled'] as const;
 export type OrderStep = (typeof STEPS)[number];
@@ -52,15 +56,25 @@ export function forgetOrders() {
   loaded = [];
 }
 
+// Sign-in, sign-out or another account: the orders in memory are somebody else's.
+if (Platform.OS === 'ios') onAccountChange(forgetOrders);
+
+/** The account whose orders may show: its id, null when signed out, undefined until a store page has said. */
+export function useOrderAccount() {
+  return useSyncExternalStore(onAccountChange, currentCustomerId);
+}
+
 /** Newest first. Throws when the server cannot be reached. */
 export async function loadOrders(): Promise<Order[]> {
+  const account = currentCustomerId();
   const res = await callServer<{ orders?: unknown[] }>('GET', '/api/orders');
   if (!Array.isArray(res?.orders)) throw new Error('bad answer');
+  if (account !== currentCustomerId()) throw new Error('account changed');
   loaded = res.orders.filter(valid);
   return loaded;
 }
 
-/** 'unknown': not an order of this phone. */
+/** 'unknown': not an order of this account on this phone. */
 export async function loadOrder(id: string): Promise<Order | 'unknown'> {
   if (!/^\d{1,16}$/.test(id)) return 'unknown';
   let res: unknown;

@@ -5,7 +5,7 @@ import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View }
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RefreshFailed } from '@/components/kpop';
-import { OrderPicture, OrdersMessage, stepColor } from '@/components/orders';
+import { ForAccount, OrderPicture, OrdersMessage, stepColor } from '@/components/orders';
 import { Brand } from '@/constants/brand';
 import { useOrderRefresh } from '@/hooks/use-order-refresh';
 import { t } from '@/lib/i18n';
@@ -16,10 +16,17 @@ import { formatPrice } from '@/lib/wishlist';
 /** My orders: iPhone only (from the Account tab). Android keeps the website's pages. */
 export default function OrdersRoute() {
   if (Platform.OS !== 'ios') return <Redirect href="/account" />;
-  return <OrdersScreen />;
+  return (
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <Stack.Screen options={{ title: t('orders.title'), headerBackButtonDisplayMode: 'minimal', headerBackTitle: t('common.back') }} />
+      <ForAccount>
+        <OrderList />
+      </ForAccount>
+    </SafeAreaView>
+  );
 }
 
-function OrdersScreen() {
+function OrderList() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -47,33 +54,30 @@ function OrdersScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <Stack.Screen options={{ title: t('orders.title'), headerBackButtonDisplayMode: 'minimal', headerBackTitle: t('common.back') }} />
-      <FlatList
-        data={orders ?? []}
-        keyExtractor={(o) => String(o.id)}
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Brand.pink} colors={[Brand.pink]} />}
-        renderItem={({ item }) => <OrderRow order={item} />}
-        ItemSeparatorComponent={Separator}
-        ListHeaderComponent={failed && orders?.length ? <RefreshFailed /> : null}
-        ListEmptyComponent={
-          failed ? (
-            <OrdersMessage icon="cloud-offline-outline" text={t('orders.error')} button={t('orders.retry')} onPress={() => void load()} />
-          ) : orders === null ? (
-            <Text style={styles.loading}>{t('common.loading')}…</Text>
-          ) : (
-            <OrdersMessage
-              icon="cube-outline"
-              title={t('orders.emptyTitle')}
-              text={t('orders.emptyText')}
-              button={t('shop.track')}
-              onPress={() => openSitePage('/pages/tracking', t('shop.track'))}
-            />
-          )
-        }
-      />
-    </SafeAreaView>
+    <FlatList
+      data={orders ?? []}
+      keyExtractor={(o) => String(o.id)}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Brand.pink} colors={[Brand.pink]} />}
+      renderItem={({ item }) => <OrderRow order={item} />}
+      ItemSeparatorComponent={Separator}
+      ListHeaderComponent={failed && orders?.length ? <RefreshFailed /> : null}
+      ListEmptyComponent={
+        failed ? (
+          <OrdersMessage icon="cloud-offline-outline" text={t('orders.error')} button={t('orders.retry')} onPress={() => void load()} />
+        ) : orders === null ? (
+          <Text style={styles.loading}>{t('common.loading')}…</Text>
+        ) : (
+          <OrdersMessage
+            icon="cube-outline"
+            title={t('orders.emptyTitle')}
+            text={t('orders.emptyText')}
+            button={t('shop.track')}
+            onPress={() => openSitePage('/pages/tracking', t('shop.track'))}
+          />
+        )
+      }
+    />
   );
 }
 

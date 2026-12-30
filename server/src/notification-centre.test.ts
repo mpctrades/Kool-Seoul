@@ -171,6 +171,33 @@ describe('notification centre', { skip: !TEST_DB ? 'TEST_DATABASE_URL not set' :
     assert.equal(await isRead(rows[0].id), false);
   });
 
+  test('My orders: only those of the account signed in on the phone', async () => {
+    const orderOf = async (alert: number) => Number((await pool.query(`SELECT data->>'order' AS id FROM notifications WHERE id = $1`, [alert])).rows[0].id);
+    const get = (install: string, url: string) => app.inject({ method: 'GET', url, headers: { 'x-install-id': install } });
+    const listed = async (install: string) => (await get(install, '/api/orders')).json().orders.map((o: { id: number }) => o.id) as number[];
+
+    const phone = await newPhone(ACCOUNT_A);
+    const a = await orderOf(await orderFromPhone(phone, ACCOUNT_A));
+    const guest = await orderOf(await orderFromPhone(phone, null));
+    assert.deepEqual(await listed(phone), [a], 'A sees its own order, not the guest one');
+    assert.equal((await get(phone, `/api/orders/${a}`)).json().id, a);
+    assert.equal((await get(phone, `/api/orders/${guest}`)).statusCode, 404);
+
+    await signIn(phone, null);
+    assert.deepEqual(await listed(phone), [], 'signed out');
+    assert.equal((await get(phone, `/api/orders/${a}`)).statusCode, 404);
+
+    await signIn(phone, ACCOUNT_B);
+    const b = await orderOf(await orderFromPhone(phone, ACCOUNT_B));
+    assert.deepEqual(await listed(phone), [b], 'B sees only its own');
+    assert.equal((await get(phone, `/api/orders/${a}`)).statusCode, 404);
+
+    const other = await newPhone(ACCOUNT_A);
+    assert.deepEqual(await listed(other), [], 'another phone of A: only orders paid from that phone');
+    await signIn(phone, ACCOUNT_A);
+    assert.deepEqual(await listed(phone), [a], 'back for A');
+  });
+
   /** Gives the phone a push token and no "do not disturb", so only the account rule decides. */
   async function allowPush(install: string, registeredMinutesAgo = 0) {
     await pool.query(

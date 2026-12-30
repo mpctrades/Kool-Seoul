@@ -58,7 +58,7 @@ async function main() {
       customer: { email: 'e2e@example.com', first_name: 'Test' } });
     await sleep(3000);
     const orders = await (await fetch(`${B}/api/orders`, { headers: H })).json();
-    ok(orders.orders?.length === 1 && orders.orders[0].name === 'KS#E2E', 'order appears in the app');
+    ok(orders.orders?.length === 0, 'guest order not listed in the app');
     const { rows: [ev] } = await db.query(`SELECT payload FROM shopify_events WHERE topic = 'orders/create' ORDER BY id DESC LIMIT 1`);
     ok(JSON.stringify(ev.payload) === '{}', 'order payload (customer details) emptied after processing');
     await hook('fulfillments/create', { id: orderId + 1, order_id: orderId, shipment_status: null, tracking_company: 'EMS', tracking_number: 'EE123456789KR', tracking_url: 'https://service.epost.go.kr/trace.RetrieveEmsRigiTraceList.comm?POST_CODE=EE123456789KR', created_at: new Date().toISOString(), updated_at: new Date().toISOString() });

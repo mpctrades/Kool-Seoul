@@ -34,7 +34,7 @@ The iPhone app also has its own wishlist, search, K-pop, order tracking and noti
 
   Order alerts are sent only while the account that placed the order is signed in on that phone. Guest orders get
   no order alerts in the app; the shop's emails still come. On iPhone, My orders lists the orders paid in the app
-  on that phone, whoever is signed in.
+  on that phone by the account that is signed in, and no guest orders.
 
   No name, email, address or phone number is sent to this server. An install the app has not opened for 12
   months is deleted with all its data. We use this only to send your alerts and show your orders in the app;

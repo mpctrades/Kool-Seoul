@@ -6,7 +6,7 @@ import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RefreshFailed } from '@/components/kpop';
-import { OrderPicture, OrdersMessage } from '@/components/orders';
+import { ForAccount, OrderPicture, OrdersMessage } from '@/components/orders';
 import { Brand } from '@/constants/brand';
 import { useOrderRefresh } from '@/hooks/use-order-refresh';
 import { t } from '@/lib/i18n';
@@ -19,7 +19,14 @@ export default function OrderRoute() {
   const { id = '' } = useLocalSearchParams<{ id?: string }>();
   if (Platform.OS !== 'ios') return <Redirect href="/account" />;
   // An alert about another order opens a fresh screen, never the first one's details.
-  return <OrderScreen key={id} id={id} />;
+  return (
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <Stack.Screen options={{ title: t('orders.track'), headerBackButtonDisplayMode: 'minimal', headerBackTitle: t('common.back') }} />
+      <ForAccount>
+        <OrderScreen key={id} id={id} />
+      </ForAccount>
+    </SafeAreaView>
+  );
 }
 
 const openPage = (url: string) => void WebBrowser.openBrowserAsync(url, { controlsColor: Brand.pink }).catch(() => {});
@@ -53,14 +60,8 @@ function OrderScreen({ id }: { id: string }) {
 
   const data = order !== 'unknown' ? order : null;
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <Stack.Screen
-        options={{
-          title: data ? t('orders.number', { name: data.name }) : t('orders.track'),
-          headerBackButtonDisplayMode: 'minimal',
-          headerBackTitle: t('common.back'),
-        }}
-      />
+    <>
+      {data && <Stack.Screen options={{ title: t('orders.number', { name: data.name }) }} />}
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Brand.pink} colors={[Brand.pink]} />}
@@ -78,7 +79,7 @@ function OrderScreen({ id }: { id: string }) {
           <Text style={styles.loading}>{t('common.loading')}…</Text>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </>
   );
 }
 

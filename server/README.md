@@ -108,6 +108,7 @@ Every request sends the install's random id in `x-install-id`.
 | DELETE | `/api/wishlist/:productId` | |
 | GET | `/api/notifications` | notification centre: last 100 it may show, with `family`, `image`, `path`, `readAt`; `filter: 'account-v1'` |
 | POST | `/api/notifications/read` | `{ ids? }` — mark read (all when `ids` is left out), only among those the centre shows |
+| GET | `/api/orders` · `/api/orders/:id` | orders paid from this phone by the account signed in on it; guest orders are never listed (404) |
 | GET | `/api/kpop/groups` · `/api/kpop/groups/:key` · `/api/kpop/concerts` | artists, one artist's page (`alerts`, products with `preorderEnd`), concerts; each with `currency` |
 | PUT | `/api/kpop/follows` | `{ groups: string[] }` — the whole followed list; alert switches of artists that stay are kept |
 | PATCH | `/api/kpop/follows/:key/alerts` | `{ releases?, preorderLastDay?, merch?, backInStock? }` — 404 when not followed |
@@ -120,7 +121,7 @@ computed by the theme (Liquid `hmac_sha256`), valid 24 h (`src/customer-link.ts`
 
 Notification centre filter (`src/notification-centre.ts`, same rule for the list and both "read" calls): order alerts
 carry the shop account of their order (`notifications.customer_id`, from `orders.customer_id`) and are shown only while
-that account is linked to the phone; guest orders and older order alerts are never shown (their pushes are unchanged).
+that account is linked to the phone; guest orders and older order alerts are never shown.
 Alerts skipped because they no longer held (sold out again, bought, deadline, caps) are left out; those skipped only
 because the phone has no push token are shown. Tests: `TEST_DATABASE_URL=postgres://localhost:5433/ks_app_dev npm test`
 (local `ks_app_dev` or `*_test` databases only; skipped without it).

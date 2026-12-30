@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import type { ComponentProps } from 'react';
+import { Fragment, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { t } from '@/lib/i18n';
-import type { OrderStep } from '@/lib/orders';
+import { useOrderAccount, type OrderStep } from '@/lib/orders';
 
 /** iPhone only, on top of the Account tab: opens the app's order tracking. */
 export function MyOrdersBar() {
@@ -17,6 +17,34 @@ export function MyOrdersBar() {
       </Text>
       <Ionicons name="chevron-forward" size={18} color={Brand.muted} />
     </Pressable>
+  );
+}
+
+/** A store page says who is signed in within seconds of the launch; after this long, something is wrong. */
+const ACCOUNT_WAIT_MS = 15_000;
+
+/**
+ * Shows an order screen only to the account signed in, and starts it afresh for another account. Signed out: asks to
+ * sign in. Just launched (an order alert tapped): waits for a store page to say, rather than say "no orders".
+ */
+export function ForAccount({ children }: { children: ReactNode }) {
+  const account = useOrderAccount();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (account !== undefined) return;
+    const timer = setTimeout(() => setLate(true), ACCOUNT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [account]);
+
+  if (account) return <Fragment key={account}>{children}</Fragment>;
+  const openAccount = () => router.navigate('/account');
+  if (account === null) {
+    return <OrdersMessage icon="person-outline" title={t('orders.signInTitle')} text={t('orders.signInText')} button={t('prefs.signIn')} onPress={openAccount} />;
+  }
+  return late ? (
+    <OrdersMessage icon="cloud-offline-outline" text={t('orders.error')} button={t('tabs.account')} onPress={openAccount} />
+  ) : (
+    <Text style={styles.waiting}>{t('common.loading')}…</Text>
   );
 }
 
@@ -58,6 +86,7 @@ export function stepColor(step: OrderStep) {
 }
 
 const styles = StyleSheet.create({
+  waiting: { fontSize: 15, color: Brand.muted, textAlign: 'center', paddingVertical: 32 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

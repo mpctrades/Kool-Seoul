@@ -8,7 +8,7 @@ import { MenuGroup, MenuRow } from '@/components/menu';
 import { Brand, SUPPORT_EMAIL, SUPPORT_TELEGRAM } from '@/constants/brand';
 import { t } from '@/lib/i18n';
 import { openSitePage } from '@/lib/navigation';
-import { loadOrders } from '@/lib/orders';
+import { loadOrders, useOrderAccount } from '@/lib/orders';
 
 /** Help: iPhone only (from an order, `order` being its number, "#10482"). */
 export default function HelpRoute() {
@@ -21,8 +21,9 @@ function HelpScreen() {
   // The order the message is about, or null. Opened from an order: that one. Otherwise: the last ones to choose from.
   const [about, setAbout] = useState<string | null>(order || null);
   const [orders, setOrders] = useState<string[]>(order ? [order] : []);
+  const account = useOrderAccount();
   useEffect(() => {
-    if (order) return;
+    if (order || !account) return;
     let open = true;
     // Best effort: without them, the message has no order number.
     loadOrders().then(
@@ -32,7 +33,7 @@ function HelpScreen() {
     return () => {
       open = false;
     };
-  }, [order]);
+  }, [order, account]);
 
   const message = about ? t('help.message', { name: about }) : '';
   const openTelegram = () => {

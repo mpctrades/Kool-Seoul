@@ -37,10 +37,16 @@ function toOrder(o: Record<string, any>, shipments: Record<string, any>[]) {
   };
 }
 
+/**
+ * The orders a phone may show: paid from this phone, by the account signed in on it now. Guest orders, and orders from
+ * before the account was recorded (migration 019), have no account: never listed.
+ */
+const OWN_ORDERS = 'orders o JOIN devices d ON d.id = o.device_id AND d.customer_id = o.customer_id WHERE o.device_id = $1';
+
 /** Order tracking screen. Registered inside apiRoutes (device check). */
 export async function orderRoutes(app: FastifyInstance) {
   app.get('/api/orders', async (req) => {
-    const { rows: orders } = await pool.query('SELECT * FROM orders WHERE device_id = $1 ORDER BY created_at DESC LIMIT 50', [req.deviceId]);
+    const { rows: orders } = await pool.query(`SELECT o.* FROM ${OWN_ORDERS} ORDER BY o.created_at DESC LIMIT 50`, [req.deviceId]);
     const { rows: shipments } = await pool.query('SELECT * FROM shipments WHERE order_id = ANY($1) ORDER BY created_at', [orders.map((o) => o.id)]);
     return { orders: orders.map((o) => toOrder(o, shipments.filter((s) => s.order_id === o.id))) };
   });
@@ -49,7 +55,7 @@ export async function orderRoutes(app: FastifyInstance) {
     '/api/orders/:id',
     { schema: { params: { type: 'object', properties: { id: { type: 'integer' } } } } },
     async (req, reply) => {
-      const { rows } = await pool.query('SELECT * FROM orders WHERE id = $1 AND device_id = $2', [req.params.id, req.deviceId]);
+      const { rows } = await pool.query(`SELECT o.* FROM ${OWN_ORDERS} AND o.id = $2`, [req.deviceId, req.params.id]);
       if (!rows[0]) return reply.code(404).send({ error: 'unknown order' });
       const { rows: shipments } = await pool.query('SELECT * FROM shipments WHERE order_id = $1 ORDER BY created_at', [rows[0].id]);
       return toOrder(rows[0], shipments);
