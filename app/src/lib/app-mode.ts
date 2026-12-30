@@ -39,15 +39,29 @@ const APP_MODE_CSS =
 export const SUB_PAGE_SCRIPT = `document.documentElement.classList.add('ks-app-sub');`;
 
 /**
+ * The AI skin analysis (/pages/skin-analysis) in the iPhone app. Not part of version 1.
+ * Off = no button on the Shop tab, no links to it in the store's pages, and its address opens the skincare page.
+ * Android and the website keep it.
+ */
+export const SKIN_ANALYSIS_ON_IPHONE = false;
+const HIDE_SKIN_ANALYSIS = `var skin = /^((?:[/]ja)?)[/]pages[/]skin-analysis[/]?$/.exec(location.pathname);
+  if (skin) { location.replace(skin[1] + '/collections/skincare'); return; }`;
+
+/**
  * iPhone only, on every store page, before APP_MODE_SCRIPT: the app has its own bars, search and menus, so the site's
  * shipping bar and its whole header (logo, search, icons, mobile menu) are hidden. The pop-ups that matter (photo search,
  * wishlist sign-in, cart) are outside the header and still work. The style goes on <html> at once: <head> does not
  * exist yet, and waiting for it would flash the header. The cookie banner is left alone: the app does not ask for consent.
  */
-const IOS_CSS = 'html.ks-ios .ks11-bar,html.ks-ios #shopify-section-header{display:none!important}';
+// The site's closed cart drawer waits just outside the screen: its shadow showed as a grey band on the right edge.
+const IOS_CSS =
+  'html.ks-ios .ks11-bar,html.ks-ios #shopify-section-header{display:none!important}' +
+  'html.ks-ios #ks11dr{box-shadow:none!important}' +
+  (SKIN_ANALYSIS_ON_IPHONE ? '' : 'html.ks-ios a[href*="/pages/skin-analysis"]{display:none!important}');
 export const IOS_APP_SCRIPT = `(function () {
   var root = document.documentElement;
   if (!root) return;
+  ${SKIN_ANALYSIS_ON_IPHONE ? '' : HIDE_SKIN_ANALYSIS}
   root.classList.add('ks-ios');
   if (document.getElementById('ks-ios-style')) return;
   var s = document.createElement('style');

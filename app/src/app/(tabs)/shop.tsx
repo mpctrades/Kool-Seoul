@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Brand } from '@/constants/brand';
 import { BRANDS, CATEGORIES, CONCERNS, KPOP, type Label, type MenuLink } from '@/constants/shop-menu';
+import { SKIN_ANALYSIS_ON_IPHONE } from '@/lib/app-mode';
 import { language, t } from '@/lib/i18n';
 import { openSitePage as openPage } from '@/lib/navigation';
 
@@ -24,11 +25,13 @@ export default function ShopScreen() {
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable style={styles.hero} onPress={() => openPage('/pages/skin-analysis', t('shop.skinAnalysis'))} accessibilityRole="button">
-          <Ionicons name="sparkles" size={20} color={Brand.white} />
-          <Text style={styles.heroText}>{t('shop.skinAnalysis')}</Text>
-          <Ionicons name="arrow-forward" size={18} color={Brand.white} />
-        </Pressable>
+        {(Platform.OS !== 'ios' || SKIN_ANALYSIS_ON_IPHONE) && (
+          <Pressable style={styles.hero} onPress={() => openPage('/pages/skin-analysis', t('shop.skinAnalysis'))} accessibilityRole="button">
+            <Ionicons name="sparkles" size={20} color={Brand.white} />
+            <Text style={styles.heroText}>{t('shop.skinAnalysis')}</Text>
+            <Ionicons name="arrow-forward" size={18} color={Brand.white} />
+          </Pressable>
+        )}
 
         <Section title={t('shop.categories')}>
           <List links={CATEGORIES} />
