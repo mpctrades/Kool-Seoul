@@ -1,16 +1,11 @@
 # Kool Seoul app server — production: VPS + Cloudflare Tunnel
 
-**Not deployed yet.** Plan: the same VPS as the Ma Petite Corée server (`vps`, 187.77.138.20), in its own folder
+**Live since December 2026** (last update 30 December, K-pop on). It runs on the same VPS as the Ma Petite Corée server (`vps`, 187.77.138.20), in its own folder
 `/opt/ks-app`, Compose project `ks-app` (`docker compose -p ks-app …` from `/opt/ks-app/deploy`), Cloudflare tunnel
 `ks-app`, public address `https://api.koolseoul.com`. The two servers share nothing: own containers
 (`ks-app-db-1`, `ks-app-server-1`, `ks-app-tunnel-1`), own database volume (`ks-app_db-data`), own tunnel; no port is
 published, so they cannot clash. The code is copied with rsync from a Mac (the VPS has no access to the GitHub
-repository):
-
-```bash
-rsync -a --delete --exclude node_modules --exclude '.env' --exclude '.env.*' server deploy vps:/opt/ks-app/
-ssh vps 'cd /opt/ks-app/deploy && docker compose -p ks-app up -d --build'
-```
+repository): see [Updates](#updates).
 
 The app server, its PostgreSQL database and a Cloudflare Tunnel run with Docker Compose on one
 always-on Linux server. The tunnel connects out to Cloudflare, so **no port is opened on the VPS**:
@@ -63,10 +58,20 @@ Self-hosted, domain `api.koolseoul.com`, path `admin`, policy "Emails" with the 
 
 ## Updates
 
+Live customers use this server: first show what changes, make a backup, know how to go back, and get a "yes".
+
+Copy **only `server/`, never with `--delete`**: `/opt/ks-app/deploy` holds `.env` and `set-keys.sh`, which are not in git.
+
 ```bash
-rsync -a --delete --exclude node_modules --exclude '.env' --exclude '.env.*' server deploy vps:/opt/ks-app/
-ssh vps 'cd /opt/ks-app/deploy && docker compose -p ks-app up -d --build'
+ssh vps /opt/ks-app/deploy/backup.sh                                                  # database dump first
+ssh vps 'docker tag ks-app-server:latest ks-app-server:before-$(date +%F) && cp -a /opt/ks-app/server /opt/ks-app/backups/server-$(date +%F)'
+rsync -a --exclude node_modules --exclude '.env' --exclude '.env.*' server vps:/opt/ks-app/
+ssh vps 'cd /opt/ks-app/deploy && docker compose -p ks-app build server && docker compose -p ks-app up -d --no-deps server'
+curl https://api.koolseoul.com/health
 ```
+
+To go back: tag the saved image as `ks-app-server:latest` again, put the saved folder back, and run the last `up` command.
+Migrations only add columns, so the older server works with the newer database.
 
 ## Monitoring
 
@@ -86,21 +91,44 @@ docker compose -p ks-app logs --since 1h server | grep -i error   # details of a
 
 ## Backups
 
-The database lives in the `ks-app_db-data` Docker volume. `backup.sh` dumps it into
-`/opt/ks-app/backups/ks_app-YYYY-MM-DD.dump`, kept 14 days. Add it to root's crontab, after the sister shop's
-backup (03:30 UTC), e.g.:
+The database lives in the `ks-app_db-data` Docker volume. Every night `backup.sh`:
+
+1. dumps it into `/opt/ks-app/backups/ks_app-YYYY-MM-DD.dump` and checks that the dump can be read;
+2. sends an **encrypted** copy off this server, to a private S3-type storage (Cloudflare R2, Backblaze B2, AWS S3);
+3. deletes copies older than 14 days here and 30 days there.
+
+`restore-test.sh` restores the newest dump into a throwaway PostgreSQL container (never the live one) and compares it
+with the live database. Every Sunday, from the off-server copy when there is one.
+
+**Not installed yet.** To set up, once:
+
+- Make a private bucket (for example `ks-app-backups`) and an access key limited to that bucket.
+- `/opt/ks-app/deploy/backup.env` (mode 600, never in git):
+
+```
+S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com
+S3_BUCKET=ks-app-backups
+S3_ACCESS_KEY=...
+S3_SECRET_KEY=...
+S3_REGION=auto
+BACKUP_PASSPHRASE=...   # openssl rand -hex 32. Keep a copy in the password manager: without it the copies cannot be read
+```
+
+- Copy `backup.sh` and `restore-test.sh` to `/opt/ks-app/deploy/`, run each one by hand, then add to root's crontab:
 
 ```
 45 3 * * * /opt/ks-app/deploy/backup.sh >> /var/log/ks-app-backup.log 2>&1  # KS-APP DB BACKUP
+15 5 * * 0 /opt/ks-app/deploy/restore-test.sh >> /var/log/ks-app-backup.log 2>&1  # KS-APP RESTORE TEST
 ```
+
+Without `backup.env`, the daily dump works but **stays on this server only** (the log says so).
 
 ```bash
-ssh vps /opt/ks-app/deploy/backup.sh          # a dump now
-# Restore (replaces the current data):
-docker compose -p ks-app exec -T db pg_restore -U ks -d ks_app --clean --if-exists < /opt/ks-app/backups/ks_app-YYYY-MM-DD.dump
+# Restore for real (replaces the current data; stop the server first, start it after):
+cd /opt/ks-app/deploy && docker compose -p ks-app stop server
+docker compose -p ks-app exec -T db pg_restore -U ks -d ks_app --clean --if-exists --exit-on-error --single-transaction < /opt/ks-app/backups/ks_app-YYYY-MM-DD.dump
+docker compose -p ks-app start server
 ```
-
-The dumps stay on the VPS: copy one off it from time to time (`scp vps:/opt/ks-app/backups/*.dump .`).
 
 ## Dev server (optional, not set up)
 
