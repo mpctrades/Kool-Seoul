@@ -214,11 +214,49 @@ async function syncKpopCatalogNow(log: FastifyBaseLogger) {
   for (const p of [...fresh, ...restocked]) {
     p.titles = Object.fromEntries([...translated].map(([lng, titles]) => [lng, titles.get(p.handle)]));
   }
+  await syncReleaseDates().catch((err) => log.warn({ err }, 'K-pop release dates not synced'));
   if (fresh.length > 0) await alertNewProducts(fresh);
   if (restocked.length > 0) await alertGroupRestocks(restocked);
   heartbeat.kpopSyncOk = Date.now();
   heartbeat.kpopSyncError = null;
   log.info({ products: seen, fresh: fresh.length, restocked: restocked.length, firstRun }, 'K-pop catalog synced');
+}
+
+/**
+ * Release dates of the pre-orders (metafield custom.release_date), the same source as the website's "D-12" badge.
+ * Every page is read before anything changes, so a failed read keeps the dates already known.
+ */
+export async function syncReleaseDates() {
+  if (!hasAdminAccess()) return;
+  const handles: string[] = [];
+  const dates: string[] = [];
+  let after: string | null = null;
+  for (let pages = 0; pages < 40; pages++) {
+    const data: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: { handle: string; metafield: { value: string } | null }[] } } =
+      await adminGraphql(
+        `query ReleaseDates($after: String) {
+          products(first: 250, after: $after, query: "tag:preorder") {
+            pageInfo { hasNextPage endCursor }
+            nodes { handle metafield(namespace: "custom", key: "release_date") { value } }
+          }
+        }`,
+        { after },
+      );
+    for (const p of data.products.nodes) {
+      const day = p.metafield?.value ?? '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) continue;
+      handles.push(p.handle);
+      dates.push(day);
+    }
+    if (!data.products.pageInfo.hasNextPage) break;
+    after = data.products.pageInfo.endCursor;
+  }
+  await pool.query(
+    `UPDATE kpop_products p SET release_date = n.day
+     FROM (SELECT k.handle, t.day FROM kpop_products k LEFT JOIN unnest($1::text[], $2::date[]) AS t(handle, day) USING (handle)) n
+     WHERE p.handle = n.handle AND p.release_date IS DISTINCT FROM n.day`,
+    [handles, dates],
+  );
 }
 
 /** The product's name in the customer's language, else the shop's main (English) one. */

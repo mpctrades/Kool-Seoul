@@ -37,6 +37,8 @@ export type KpopProduct = {
   preorder: boolean;
   /** Last day to pre-order ("2027-01-15", the day in Seoul); null = not known. Older servers do not send it. */
   preorderEnd?: string | null;
+  /** The day it comes out, which the website's "D-12" badge counts to; null = not known, or out. Older servers do not send it. */
+  releaseDate?: string | null;
   /** The currency of `price`, copied from the answer it came in. */
   currency?: string;
 };
@@ -264,16 +266,16 @@ export function kpopPrice(cents: number, currency = 'USD') {
 }
 
 const SEOUL_MS = 9 * 3600_000;
-/** Days left to pre-order, counted in Seoul days as the shop does: 0 = today is the last day. null = not known, or over. */
-export function preorderDaysLeft(end: string | null | undefined, now = Date.now()): number | null {
+/** Days until a day ("2027-01-15"), counted in Seoul days as the website does: 0 = today. null = not known, or over. */
+export function daysUntil(end: string | null | undefined, now = Date.now()): number | null {
   const last = /^\d{4}-\d{2}-\d{2}$/.test(end ?? '') ? Date.parse(`${end}T00:00:00Z`) : NaN;
   if (Number.isNaN(last)) return null;
   const days = Math.round(last / 86400_000) - Math.floor((now + SEOUL_MS) / 86400_000);
   return days >= 0 ? days : null;
 }
 
-/** The last day of a pre-order, "15 Jan", in the phone's language. */
-export function preorderDate(end: string) {
+/** The last day of a pre-order or a release day, "15 Jan", in the phone's language. */
+export function shortDay(end: string) {
   return new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${end}T00:00:00Z`));
 }
 

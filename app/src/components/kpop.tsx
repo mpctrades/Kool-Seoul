@@ -4,7 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { language, t } from '@/lib/i18n';
-import { concertDate, kpopPrice, preorderDate, preorderDaysLeft, setFollowed, type KpopConcert, type KpopProduct } from '@/lib/kpop';
+import { concertDate, daysUntil, kpopPrice, setFollowed, shortDay, type KpopConcert, type KpopProduct } from '@/lib/kpop';
 import { openSitePage } from '@/lib/navigation';
 
 /** Round artist picture (a product photo: the shop has no artist photos), or the initial when there is none. */
@@ -40,14 +40,18 @@ export function FollowButton({ name, groupKey, followed, large }: { name: string
 export function ProductCard({ product }: { product: KpopProduct }) {
   const price = kpopPrice(product.price, product.currency);
   const end = product.available && product.preorder ? product.preorderEnd : null;
-  const days = preorderDaysLeft(end);
-  const endText = !end || days === null ? null : days === 0 ? t('kpop.endsToday') : t('kpop.endsOn', { date: preorderDate(end) });
+  const left = daysUntil(end);
+  const endText = !end || left === null ? null : left === 0 ? t('kpop.endsToday') : t('kpop.endsOn', { date: shortDay(end) });
+  // The countdown is the website's: days until the release. No date from the shop, no countdown.
+  const release = product.preorder ? product.releaseDate : null;
+  const days = daysUntil(release);
+  const releaseText = release && days ? t('kpop.releaseOn', { date: shortDay(release) }) : null;
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}
       onPress={() => openSitePage(`/products/${product.handle}`, product.title)}
       accessibilityRole="link"
-      accessibilityLabel={[product.title, price, !product.available ? t('kpop.soldOut') : product.preorder ? t('kpop.preorderBadge') : null, endText].filter(Boolean).join(', ')}
+      accessibilityLabel={[product.title, price, !product.available ? t('kpop.soldOut') : product.preorder ? t('kpop.preorderBadge') : null, releaseText, endText].filter(Boolean).join(', ')}
     >
       <View style={styles.cardImageBox}>
         {product.image ? (
@@ -60,10 +64,10 @@ export function ProductCard({ product }: { product: KpopProduct }) {
             <Text style={styles.badgeText}>{product.available ? t('kpop.preorderBadge') : t('kpop.soldOut')}</Text>
           </View>
         )}
-        {days !== null && (
+        {!!days && (
           <View style={styles.dday}>
             <Text style={styles.badgeText} maxFontSizeMultiplier={1.4}>
-              {days === 0 ? 'D-DAY' : `D-${days}`}
+              {`D-${days}`}
             </Text>
           </View>
         )}
@@ -72,6 +76,7 @@ export function ProductCard({ product }: { product: KpopProduct }) {
         {product.title}
       </Text>
       <Text style={styles.cardPrice}>{price}</Text>
+      {releaseText && <Text style={styles.cardEnd}>{releaseText}</Text>}
       {endText && <Text style={styles.cardEnd}>{endText}</Text>}
     </Pressable>
   );

@@ -11,7 +11,9 @@ const LIGHTSTICK = `p.title ~* 'light\\s*-?\\s*stick'`;
 function toProduct(r: Record<string, any>, language: Language) {
   return { handle: r.handle, title: titleIn(r as { title: string; titles: Record<string, string> }, language), image: r.image, price: r.price, available: r.available, preorder: r.preorder,
     // The last day to pre-order ("2027-01-15", the shop's day in Seoul), or null: not known, or over.
-    preorderEnd: r.preorder ? (r.preorder_last_day ?? null) : null };
+    preorderEnd: r.preorder ? (r.preorder_last_day ?? null) : null,
+    // The day it comes out, as the website's "D-12" badge counts to; null: not known, or already out.
+    releaseDate: r.release_day ?? null };
 }
 
 /**
@@ -116,7 +118,9 @@ export async function kpopRoutes(app: FastifyInstance) {
     const key = groupKey(req.params.key); // also old keys ("SON TAE-JIN") saved by earlier app versions
     const { rows } = await pool.query(
       `SELECT p.*, (${PREORDER}) AS preorder,
-         CASE WHEN p.preorder_end >= (now() AT TIME ZONE $2)::date THEN to_char(p.preorder_end, 'YYYY-MM-DD') END AS preorder_last_day
+         CASE WHEN p.preorder_end >= (now() AT TIME ZONE $2)::date THEN to_char(p.preorder_end, 'YYYY-MM-DD') END AS preorder_last_day,
+         CASE WHEN p.release_date > (now() AT TIME ZONE $2)::date AND EXISTS (SELECT 1 FROM unnest(p.tags) t WHERE lower(t) = 'preorder')
+           THEN to_char(p.release_date, 'YYYY-MM-DD') END AS release_day
        FROM kpop_products p WHERE p.group_key = $1
        ORDER BY p.published_at DESC NULLS LAST`,
       [key, SHOP_TIMEZONE],

@@ -131,6 +131,44 @@ describe('artist alerts in the database', { skip: !TEST_DB ? 'TEST_DATABASE_URL 
     assert.deepEqual(concerts, { currency: 'USD', concerts: [] });
   });
 
+  test('release dates come from Shopify only: future pre-orders have one, a removed date goes, a failed read changes nothing', async () => {
+    const [soon, out, none, normal] = [await store(product('Album E', ['preorder'])), await store(product('Album F', ['preorder'])),
+      await store(product('Album G', ['preorder'])), await store(product('Album H'))];
+    const phone = await newPhone();
+    const real = globalThis.fetch;
+    const token = process.env.SHOPIFY_ADMIN_TOKEN;
+    process.env.SHOPIFY_ADMIN_TOKEN = 'test';
+    let dates: Record<string, string | null> | null = {};
+    // Two pages, as the shop answers for a long list.
+    globalThis.fetch = (async (_url: unknown, init: RequestInit) => {
+      if (!dates) return new Response('', { status: 500 });
+      const all = Object.entries(dates).map(([handle, value]) => ({ handle, metafield: value ? { value } : null }));
+      const second = JSON.parse(String(init.body)).variables.after === 'next';
+      return Response.json({ data: { products: { pageInfo: { hasNextPage: !second, endCursor: 'next' }, nodes: second ? all.slice(1) : all.slice(0, 1) } } });
+    }) as typeof fetch;
+    const shown = async () => {
+      const data = await page(phone);
+      return Object.fromEntries([...data.preorders, ...data.latest].filter((p: { handle: string }) => [soon, out, none, normal].includes(p.handle))
+        .map((p: { handle: string; releaseDate: string | null }) => [p.handle, p.releaseDate]));
+    };
+    try {
+      dates = { [soon]: day(12), [out]: day(0), [none]: null, [normal]: day(5) };
+      await kpop.syncReleaseDates();
+      const want = { [soon]: day(12), [out]: null, [none]: null, [normal]: null };
+      assert.deepEqual(await shown(), want, 'as the website badge: tagged preorder and in the future');
+      dates = null;
+      await assert.rejects(kpop.syncReleaseDates());
+      assert.deepEqual(await shown(), want);
+      dates = { [soon]: null };
+      await kpop.syncReleaseDates();
+      assert.equal((await shown())[soon], null);
+    } finally {
+      globalThis.fetch = real;
+      if (token === undefined) delete process.env.SHOPIFY_ADMIN_TOKEN;
+      else process.env.SHOPIFY_ADMIN_TOKEN = token;
+    }
+  });
+
   test('switches: saved one by one, kept by the older "follows" call, forgotten when unfollowed', async () => {
     const phone = await newPhone(artist, other);
     assert.deepEqual((await page(phone)).alerts, DEFAULT_ARTIST_ALERTS);
