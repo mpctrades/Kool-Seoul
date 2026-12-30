@@ -199,6 +199,23 @@ export const PRIVACY_CHOICE_SCRIPT = `(function () {
 })();
 `;
 
+/**
+ * iPhone only, on Shopify's sign-in page: no "Continue with Google" (nor its "or" line). Google refuses to sign people in
+ * inside an app, and App Store guideline 4.8 asks for a private alternative next to such a button. The emailed code stays.
+ * That page rebuilds <html> and drops what is added to it, so the style is attached to the document itself.
+ */
+export const EMAIL_SIGN_IN_ONLY_SCRIPT = `(function () {
+  if (window.__ksEmailSignIn || !/^account[.]koolseoul[.]com$/.test(location.hostname)) return;
+  window.__ksEmailSignIn = 1;
+  try {
+    var sheet = new CSSStyleSheet();
+    sheet.insertRule('a[href*="/authentication/social/"]{display:none!important}');
+    sheet.insertRule('#sign-in-options-extra:has(a[href*="/authentication/social/"]){display:none!important}');
+    document.adoptedStyleSheets = [].concat(Array.from(document.adoptedStyleSheets || []), sheet);
+  } catch (e) {}
+})();
+`;
+
 /** The same list for frames, asked by the WebView before it loads one. */
 export function isTrackerUrl(url: string) {
   const m = /^https?:\/\/([^/?#:]+)[^/?#]*([^?#]*)/i.exec(url);
