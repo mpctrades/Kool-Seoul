@@ -8,12 +8,16 @@ import { DEFAULT_TIMEZONE } from './preferences';
  */
 export const heartbeat = { workerOk: 0, workerError: null as string | null, kpopSyncOk: 0, kpopSyncError: null as string | null };
 
+/** Tries of a Shopify webhook before it is given up (src/events.ts). */
+export const MAX_EVENT_ATTEMPTS = 5;
+
 const LIMITS = {
   workerStaleSeconds: 5 * 60, // the worker runs every 15 s
   kpopSyncStaleHours: 2, // every 30 min
   oldestPendingMinutes: 30, // not counting messages held on purpose (send_after) or waiting for the morning
   failedSendsLastHour: 20,
   failedEventsLastHour: 10,
+  eventsGivenUpLastDay: 10,
 };
 
 export type Check = { name: string; ok: boolean; detail: string };
@@ -60,13 +64,15 @@ export async function healthChecks(): Promise<Check[]> {
   const { rows: [f] } = await pool.query(
     `SELECT (SELECT count(*) FROM notifications WHERE status = 'failed' AND created_at > now() - interval '1 hour')::int AS sends,
             (SELECT count(*) FROM shopify_events WHERE last_error IS NOT NULL AND received_at > now() - interval '1 hour')::int AS events,
+            (SELECT count(*) FROM shopify_events WHERE processed_at IS NULL AND attempts >= $1 AND received_at > now() - interval '1 day')::int AS gave_up,
             (SELECT max(received_at) FROM shopify_events) AS last_webhook`,
+    [MAX_EVENT_ATTEMPTS],
   );
   checks.push({ name: 'push sending', ok: f.sends < LIMITS.failedSendsLastHour, detail: `${f.sends} failed in the last hour` });
   checks.push({
     name: 'shopify webhooks',
-    ok: f.events < LIMITS.failedEventsLastHour,
-    detail: `${f.events} failed in the last hour; last received ${f.last_webhook ? f.last_webhook.toISOString() : 'never'}`,
+    ok: f.events < LIMITS.failedEventsLastHour && f.gave_up < LIMITS.eventsGivenUpLastDay,
+    detail: `${f.events} failed in the last hour; ${f.gave_up} given up in the last day; last received ${f.last_webhook ? f.last_webhook.toISOString() : 'never'}`,
   });
   return checks;
 }

@@ -7,8 +7,8 @@ import { isBestSeller } from './kpop';
 import { storeNewsMessage, type NewsItem, type NewsKind } from './messages';
 import { DEFAULT_PREFS } from './preferences';
 import {
-  BASE_LANGUAGE, fetchStoreProduct, LANGUAGES, localePrefix, productPath, SITE_URL, TIMEOUT_MS, TRANSLATED_LANGUAGES, UTM_SOURCE,
-  withoutLocale, type Language, type StoreProduct,
+  BASE_LANGUAGE, fetchStoreProduct, LANGUAGES, localePrefix, productPath, SITE_URL, TIMEOUT_MS, TRANSLATED_LANGUAGES, unlessTooMany,
+  UTM_SOURCE, withoutLocale, type Language, type StoreProduct,
 } from './shopify';
 
 /**
@@ -51,7 +51,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 async function productTitles(product: StoreProduct) {
   const titles: Record<string, string> = { [BASE_LANGUAGE]: product.title };
   for (const language of TRANSLATED_LANGUAGES) {
-    titles[language] = (await fetchStoreProduct(product.handle, language).catch(() => null))?.title ?? product.title;
+    titles[language] = (await fetchStoreProduct(product.handle, language).catch(unlessTooMany))?.title ?? product.title;
   }
   return titles;
 }
@@ -86,8 +86,9 @@ export function productChange(
 /**
  * Called for every product webhook (inside the event's transaction): records news about the product.
  * publishedAt comes from products/create and products/update (inventory updates don't carry it).
+ * `late`: the webhook is old; how the product is now is recorded, but it is not told as news.
  */
-export async function recordProductNews(client: pg.PoolClient, product: StoreProduct, publishedAt: string | null | undefined) {
+export async function recordProductNews(client: pg.PoolClient, product: StoreProduct, publishedAt: string | null | undefined, late = false) {
   const available = product.variants.some((v) => v.available);
   const sale = saleOf(product);
   const { rows: [before] } = await client.query<{ available: boolean; on_sale: boolean }>(
@@ -99,6 +100,7 @@ export async function recordProductNews(client: pg.PoolClient, product: StorePro
      ON CONFLICT (product_id) DO UPDATE SET available = $2, on_sale = $3, updated_at = now()`,
     [product.id, available, sale !== null],
   );
+  if (late) return;
   const change = productChange(before ? { available: before.available, onSale: before.on_sale } : null, {
     available, onSale: sale !== null, bestSeller: isBestSeller(product), publishedAt,
   });

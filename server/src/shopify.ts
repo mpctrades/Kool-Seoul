@@ -54,9 +54,67 @@ const API_VERSION = process.env.SHOPIFY_API_VERSION ?? '2026-07';
 /** A hung Shopify call would stall the only worker (and hold its database transaction). */
 export const TIMEOUT_MS = 15_000;
 
+// ---- Pace of the product pages -----------------------------------------------------------------------------
+// The shop refuses a burst of requests ("HTTP 429, too many requests"): a bulk edit in the admin sends hundreds of
+// webhooks at once, and each one reads its product. So: one request at a time with a gap, and after a refusal nobody
+// asks again before the pause is over.
+const GAP_MS = Number(process.env.STOREFRONT_GAP_MS ?? 500);
+const FIRST_PAUSE_MS = 30_000;
+const LONGEST_PAUSE_MS = 10 * 60_000;
+let nextSlot = 0;
+let pausedUntil = 0;
+let refusals = 0;
+
+/** The shop asked us to slow down: not an error of the product. Try again after `until`. */
+export class TooManyRequests extends Error {
+  constructor(readonly until: number) {
+    super(`Too many requests to the shop: paused until ${new Date(until).toISOString()}`);
+  }
+}
+
+/** Until when the shop's product pages must be left alone (0 or a past time: no pause). */
+export function storefrontPausedUntil() {
+  return pausedUntil;
+}
+
+/** Retry-After: seconds, or a date. */
+export function retryAfterMs(header: string | null, now = Date.now()) {
+  if (!header) return 0;
+  const ms = /^\d+$/.test(header.trim()) ? Number(header) * 1000 : Date.parse(header) - now;
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
+async function pacedFetch(url: string) {
+  const slot = Math.max(Date.now(), nextSlot);
+  if (Date.now() < pausedUntil) throw new TooManyRequests(pausedUntil);
+  nextSlot = slot + GAP_MS;
+  if (slot > Date.now()) await new Promise((resolve) => setTimeout(resolve, slot - Date.now()));
+  if (Date.now() < pausedUntil) throw new TooManyRequests(pausedUntil); // refused while this one waited
+  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (res.status === 429) {
+    const pause = Math.min(FIRST_PAUSE_MS * 2 ** refusals, LONGEST_PAUSE_MS);
+    refusals++;
+    pausedUntil = Date.now() + Math.max(pause, Math.min(retryAfterMs(res.headers.get('retry-after')), 3600_000));
+    throw new TooManyRequests(pausedUntil);
+  }
+  refusals = 0;
+  return res;
+}
+
+/** For tests: forget the pause and the pace. */
+export function resetStorefrontPace() {
+  nextSlot = pausedUntil = refusals = 0;
+}
+
+/** A translated page that cannot be read: the main language is used instead. But a refusal is passed on: the event is done again. */
+export function unlessTooMany(err: unknown): null {
+  if (err instanceof TooManyRequests) throw err;
+  return null;
+}
+
 /** Same public endpoint as the app (/products/<handle>.js): price in cents and availability. */
 export async function fetchStoreProduct(handle: string, language: Language = BASE_LANGUAGE): Promise<StoreProduct | null> {
-  const res = await fetch(`${SITE_URL}${localePrefix(language)}/products/${encodeURIComponent(handle)}.js`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const res = await pacedFetch(`${SITE_URL}${localePrefix(language)}/products/${encodeURIComponent(handle)}.js`);
   if (res.status === 404) return null; // deleted or unpublished
   if (!res.ok) throw new Error(`Product ${handle}: HTTP ${res.status}`);
   const p = await res.json();

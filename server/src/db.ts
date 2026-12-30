@@ -2,6 +2,10 @@ import pg from 'pg';
 
 // Shopify product and variant ids fit in a JS number (< 2^53).
 pg.types.setTypeParser(pg.types.builtins.INT8, Number);
+// Lists of them too (bigint[], type 1016): left as text, a known variant never equals the shop's number, and every
+// product update looked like "new versions".
+const parseTextArray = pg.types.getTypeParser(1009 as never) as (value: string) => string[];
+pg.types.setTypeParser(1016 as never, (value: string) => parseTextArray(value).map(Number));
 
 export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 

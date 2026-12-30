@@ -48,7 +48,8 @@ export async function webhookRoutes(app: FastifyInstance) {
     // Stored as jsonb straight from the raw text: big ids keep their exact value.
     // Shopify retries reuse the webhook id, so a duplicate is ignored.
     const { rowCount } = await pool.query(
-      `INSERT INTO shopify_events (webhook_id, topic, payload) VALUES ($1, $2, $3::jsonb)
+      `INSERT INTO shopify_events (webhook_id, topic, payload, product_id)
+       VALUES ($1, $2, $3::jsonb, CASE WHEN $2 LIKE 'products/%' THEN substring($3::jsonb->>'id' FROM '^[0-9]{1,18}$')::bigint END)
        ON CONFLICT (webhook_id) DO NOTHING`,
       [webhookId, topic, raw.toString('utf8')],
     );

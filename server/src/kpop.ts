@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 
 import { artistAlertsOf, isMerch, switchForNewProduct } from './artist-alerts';
+import { parseCalendarPage, type WebConcert } from './calendar-page';
 import { LOCKS, pool, withLock } from './db';
 import { heartbeat } from './monitoring';
 import { isEurope, reminderLeadDays, REMINDER_LEAD_DAYS } from './delivery';
@@ -362,21 +363,7 @@ export async function queuePreorderLastDay() {
 
 type MetaField = { key: string; value: string | null; reference: { handle?: string } | null };
 
-/** A concert as the website's Kpop Calendar page lists it (d: day, a: artist, t: tour, c: city, v: venue, cc: country). */
-export type WebConcert = { d: string; a: string; t?: string; c?: string; v?: string; cc?: string };
-
 const CALENDAR_PAGE = '/pages/kpop-calendar';
-
-/** The concert list in the calendar page (`<script type="application/json" data-kc-json>`), refreshed daily by the site. */
-export function parseCalendarPage(html: string): WebConcert[] {
-  const m = /<script[^>]*data-kc-json[^>]*>([\s\S]*?)<\/script>/.exec(html);
-  if (!m) throw new Error('Kpop calendar page: no concert data');
-  const data = JSON.parse(m[1]!) as { concerts?: unknown };
-  if (!Array.isArray(data.concerts)) throw new Error('Kpop calendar page: no concert list');
-  return (data.concerts as WebConcert[]).filter(
-    (c) => typeof c?.a === 'string' && c.a.trim() !== '' && typeof c.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.d),
-  );
-}
 
 /** Same artist, day and city: the same concert, whatever the site changes in its tour name or venue. */
 export function webConcertId(c: WebConcert) {
@@ -392,10 +379,12 @@ export function webConcertStart(day: string) {
   return `${day}T12:00:00Z`;
 }
 
-async function syncWebsiteConcerts(): Promise<string[]> {
+/** Any failure throws before the stored concerts are touched: the app keeps the last good list. */
+async function syncWebsiteConcerts(log: FastifyBaseLogger): Promise<string[]> {
   const res = await fetch(`${SITE_URL}${CALENDAR_PAGE}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`Kpop calendar page: HTTP ${res.status}`);
-  const concerts = parseCalendarPage(await res.text());
+  const { concerts, unreadable } = parseCalendarPage(await res.text());
+  if (unreadable > 0) log.warn({ unreadable, read: concerts.length }, 'Kpop calendar page: some concerts could not be read');
   // First import: the concerts already on the site are not news, so no "concert announced" burst; later additions are.
   const { rows } = await pool.query(`SELECT 1 FROM kpop_concerts WHERE id LIKE 'web:%' LIMIT 1`);
   const firstImport = rows.length === 0;
@@ -412,8 +401,8 @@ async function syncWebsiteConcerts(): Promise<string[]> {
         webConcertStart(c.d), firstImport],
     );
   }
-  // Empty page (site error): keep what we have rather than empty the calendar.
-  if (ids.length > 0) await pool.query(`DELETE FROM kpop_concerts WHERE id LIKE 'web:%' AND NOT (id = ANY($1))`, [ids]);
+  // Concerts no longer on the page go, but only when every row was read: one we cannot read may still be on.
+  if (ids.length > 0 && unreadable === 0) await pool.query(`DELETE FROM kpop_concerts WHERE id LIKE 'web:%' AND NOT (id = ANY($1))`, [ids]);
   return ids;
 }
 
@@ -424,7 +413,7 @@ async function syncWebsiteConcerts(): Promise<string[]> {
  */
 export async function syncConcerts(log: FastifyBaseLogger) {
   if (!KPOP_ENABLED) return;
-  const web = await syncWebsiteConcerts().catch((err) => {
+  const web = await syncWebsiteConcerts(log).catch((err) => {
     log.warn({ err: String(err) }, 'Website concerts not synced');
     return null;
   });

@@ -8,17 +8,27 @@ import { isPreorder, queueConcertAlerts, queuePreorderLastDay, scheduleKpopSync 
 import { handleFulfillment, handleOrderCancelled, handleOrderCreated } from './orders';
 import { messageFor } from './messages';
 import { allows } from './preferences';
-import { heartbeat } from './monitoring';
+import { heartbeat, MAX_EVENT_ATTEMPTS } from './monitoring';
 import { checkReceipts, sendPending } from './push';
 import { checkBanner, checkBlog, queueStoreNews, recordProductNews } from './store-news';
 import { purgeInactiveDevices } from './retention';
 import { queueBrandPromotions, queueWishlistReminders } from './wishlist-jobs';
 import { alertsFor, restockFirstWave, type Alert } from './rules';
-import { BASE_LANGUAGE, fetchStoreProduct, handleForInventoryItem, productPath, type Language, type StoreProduct, type StoreVariant } from './shopify';
+import {
+  BASE_LANGUAGE, fetchStoreProduct, handleForInventoryItem, productPath, storefrontPausedUntil, TooManyRequests, unlessTooMany,
+  type Language, type StoreProduct, type StoreVariant,
+} from './shopify';
 
-const MAX_ATTEMPTS = 5;
+/** Real errors only: "too many requests" does not count, the event waits for the end of the pause. */
+const MAX_ATTEMPTS = MAX_EVENT_ATTEMPTS;
+/** An older webhook (outage, long pause) still updates what we know of the product, but tells nobody: it is no longer news. */
+export const LATE_HOURS = 6;
+/** Webhooks that read the product's page on the shop. */
+const READS_PRODUCT = ['products/create', 'products/update', 'inventory_levels/update'];
+/** Alerts leave at least this often, even while hundreds of product updates wait. */
+const BATCH_MS = 15_000;
 
-type EventRow = { id: number; topic: string; payload: Record<string, unknown>; inventory_item_id: string | null };
+type EventRow = { id: number; topic: string; payload: Record<string, unknown>; inventory_item_id: string | null; late: boolean; superseded: boolean };
 
 /** Units left per variant, only for variants whose stock Shopify tracks. */
 type Stock = Map<number, number>;
@@ -57,8 +67,9 @@ type Pending = { row: Record<string, any>; alert: Alert; variant: StoreVariant; 
 /**
  * Compares the store with what each customer was last told, queues alerts, saves the new state.
  * Every notification keeps its reason (rule, event, before/after, settings): "why did I get this?".
+ * `late`: only the new state is saved (LATE_HOURS).
  */
-async function applyProduct(client: pg.PoolClient, event: { id: number; topic: string }, product: StoreProduct, stock: Stock) {
+async function applyProduct(client: pg.PoolClient, event: { id: number; topic: string }, product: StoreProduct, stock: Stock, late: boolean) {
   const { rows } = await client.query(
     `SELECT w.*, d.language, d.alert_prefs FROM wishlist_items w JOIN devices d ON d.id = w.device_id
      WHERE w.product_id = $1 AND w.bought_at IS NULL ORDER BY w.added_at FOR UPDATE OF w`,
@@ -102,7 +113,7 @@ async function applyProduct(client: pg.PoolClient, event: { id: number; topic: s
 
     // Family switched off in the alert settings: nothing is created (the state below still moves on,
     // so turning it back on does not replay old changes).
-    for (const alert of alerts.filter((a) => allows(row.alert_prefs, a.kind))) {
+    for (const alert of late ? [] : alerts.filter((a) => allows(row.alert_prefs, a.kind))) {
       const reason: Record<string, unknown> = {
         rule: alert.kind,
         event: event,
@@ -118,7 +129,7 @@ async function applyProduct(client: pg.PoolClient, event: { id: number; topic: s
       else now.push(pending);
     }
 
-    if (next.wentOnSale && product.vendor) {
+    if (next.wentOnSale && product.vendor && !late) {
       await client.query(
         'INSERT INTO pending_brand_promotions (device_id, vendor) VALUES ($1, $2) ON CONFLICT DO NOTHING',
         [row.device_id, product.vendor],
@@ -148,7 +159,7 @@ async function applyProduct(client: pg.PoolClient, event: { id: number; topic: s
   for (const { row, alert, variant, reason } of now) {
     const language = row.language as Language;
     if (!titles.has(language)) {
-      const localized = await fetchStoreProduct(product.handle, language).catch(() => null);
+      const localized = await fetchStoreProduct(product.handle, language).catch(unlessTooMany);
       titles.set(language, localized?.title ?? product.title);
     }
     const { title, body } = messageFor(alert, titles.get(language)!, variant.price, language);
@@ -180,17 +191,26 @@ async function handleProductDeleted(client: pg.PoolClient, payload: Record<strin
 }
 
 /** Takes one pending event (safe with several workers). Returns false when none is left. */
-async function processOne(log: FastifyBaseLogger): Promise<boolean> {
+export async function processOne(log: FastifyBaseLogger): Promise<boolean> {
   const client = await pool.connect();
   let broken: Error | undefined;
   let event: EventRow | undefined;
   try {
     await client.query('BEGIN');
+    const paused = storefrontPausedUntil() > Date.now();
     ({ rows: [event] } = await client.query(
-      `SELECT id, topic, payload, payload->>'inventory_item_id' AS inventory_item_id FROM shopify_events
-       WHERE processed_at IS NULL AND attempts < $1 AND next_attempt_at <= now()
-       ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1`,
-      [MAX_ATTEMPTS],
+      // Orders and parcels first, then fresh updates (products on a wishlist before the others), old ones last.
+      // superseded: a newer update of the same product waits too; one read of its page is enough.
+      `SELECT e.id, e.topic, e.payload, e.payload->>'inventory_item_id' AS inventory_item_id,
+         e.received_at < now() - make_interval(hours => $4) AS late,
+         e.topic = 'products/update' AND EXISTS (SELECT 1 FROM shopify_events n WHERE n.product_id = e.product_id
+           AND n.topic = 'products/update' AND n.processed_at IS NULL AND n.attempts < $1 AND n.id > e.id) AS superseded
+       FROM shopify_events e
+       WHERE e.processed_at IS NULL AND e.attempts < $1 AND e.next_attempt_at <= now() AND NOT ($2 AND e.topic = ANY($3))
+       ORDER BY e.topic = ANY($3), e.received_at < now() - make_interval(hours => $4),
+         EXISTS (SELECT 1 FROM wishlist_items w WHERE w.product_id = e.product_id) DESC, e.id
+       FOR UPDATE OF e SKIP LOCKED LIMIT 1`,
+      [MAX_ATTEMPTS, paused, READS_PRODUCT, LATE_HOURS],
     ));
     if (!event) {
       await client.query('COMMIT');
@@ -209,13 +229,13 @@ async function processOne(log: FastifyBaseLogger): Promise<boolean> {
     } else if (event.topic === 'shop/redact') {
       await handleShopRedact(client, event.payload as never);
       log.warn({ eventId: event.id }, 'GDPR shop/redact recorded — STAFF ACTION, see gdpr_requests');
-    } else {
+    } else if (!event.superseded) {
       const target = await productOf(event);
       const product = target ? await fetchStoreProduct(target.handle) : null;
       if (product && target) {
-        await applyProduct(client, { id: event.id, topic: event.topic }, product, target.stock);
+        await applyProduct(client, { id: event.id, topic: event.topic }, product, target.stock, event.late);
         // Website news for everyone who said yes (new arrival, marked down, best seller back).
-        await recordProductNews(client, product, event.payload.published_at as string | null | undefined);
+        await recordProductNews(client, product, event.payload.published_at as string | null | undefined, event.late);
       }
       // A new product may be a K-pop release: refresh the catalog soon (debounced).
       if (event.topic === 'products/create') scheduleKpopSync(log);
@@ -227,6 +247,11 @@ async function processOne(log: FastifyBaseLogger): Promise<boolean> {
   } catch (err) {
     await client.query('ROLLBACK').catch((rollbackErr: Error) => { broken = rollbackErr; });
     if (!event) throw err;
+    if (err instanceof TooManyRequests) {
+      log.warn({ eventId: event.id, until: new Date(err.until).toISOString() }, 'Shop asked to slow down: product updates paused');
+      await pool.query('UPDATE shopify_events SET next_attempt_at = to_timestamp($2) WHERE id = $1', [event.id, err.until / 1000]);
+      return true;
+    }
     log.error({ err, eventId: event.id }, 'Shopify event failed');
     // Retry later: 1, 2, 4, 8 minutes, then give up (last_error keeps the reason).
     await pool.query(
@@ -242,8 +267,9 @@ async function processOne(log: FastifyBaseLogger): Promise<boolean> {
 
 let running: Promise<void> | null = null;
 let again = false;
+let stopping = false;
 
-/** Processes all pending events, then sends the queued notifications. Never runs twice at once. */
+/** Processes the pending events, then sends the queued notifications, until both are done. Never runs twice at once. */
 export function runWorker(log: FastifyBaseLogger) {
   if (running) {
     again = true;
@@ -257,7 +283,12 @@ async function work(log: FastifyBaseLogger) {
   try {
     do {
       again = false;
-      while (await processOne(log));
+      const until = Date.now() + BATCH_MS;
+      while (!stopping && (await processOne(log))) {
+        if (Date.now() < until) continue;
+        again = true; // more to do, after what is queued has left
+        break;
+      }
       await queueCartReminders(log);
       await queueConcertAlerts();
       await queuePreorderLastDay();
@@ -269,7 +300,7 @@ async function work(log: FastifyBaseLogger) {
       await purgeInactiveDevices(log);
       await sendPending(log);
       await checkReceipts(log);
-    } while (again);
+    } while (again && !stopping);
     heartbeat.workerOk = Date.now();
     heartbeat.workerError = null;
   } catch (err) {
@@ -286,7 +317,7 @@ export function startWorker(log: FastifyBaseLogger, everyMs = 15_000) {
   // Stopping waits for a run in progress, so a batch accepted by Expo is recorded as sent before exit.
   return async () => {
     clearInterval(timer);
-    again = false;
+    stopping = true;
     await running;
   };
 }
