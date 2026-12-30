@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   heart: { paddingLeft: 12, paddingVertical: 4 },
   add: { borderRadius: 999, borderWidth: 1.5, borderColor: Brand.pink, paddingHorizontal: 14, paddingVertical: 6 },
   addText: { fontSize: 13, fontWeight: '700', color: Brand.pink },
-  filters: { flexGrow: 0 },
+  filters: { flexGrow: 0, flexShrink: 0 },
   filtersContent: { gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
   filter: { borderRadius: 999, borderWidth: 1, borderColor: Brand.border, paddingHorizontal: 14, paddingVertical: 8 },
   filterOn: { backgroundColor: Brand.ink, borderColor: Brand.ink },
