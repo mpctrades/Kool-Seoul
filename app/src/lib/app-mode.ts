@@ -200,15 +200,24 @@ export const PRIVACY_CHOICE_SCRIPT = `(function () {
 `;
 
 /**
- * iPhone only, on Shopify's sign-in page: no "Continue with Google" (nor its "or" line). Google refuses to sign people in
- * inside an app, and App Store guideline 4.8 asks for a private alternative next to such a button. The emailed code stays.
+ * iPhone only, on Shopify's sign-in page: the emailed code only, no "Continue with Google" (nor its "or" line) and no
+ * "Continue with Shop". Google refuses to sign people in inside an app, and App Store guideline 4.8 asks for a private
+ * alternative next to such buttons. Shop's button (<shop-login>) also watches the email box to open its own window: it is
+ * never started, so the form works alone.
  * That page rebuilds <html> and drops what is added to it, so the style is attached to the document itself.
  */
 export const EMAIL_SIGN_IN_ONLY_SCRIPT = `(function () {
   if (window.__ksEmailSignIn || !/^account[.]koolseoul[.]com$/.test(location.hostname)) return;
   window.__ksEmailSignIn = 1;
   try {
+    var define = customElements.define;
+    customElements.define = function (name) {
+      if (name !== 'shop-login') return define.apply(customElements, arguments);
+    };
+  } catch (e) {}
+  try {
     var sheet = new CSSStyleSheet();
+    sheet.insertRule('shop-login,div:has(>shop-login){display:none!important}');
     sheet.insertRule('a[href*="/authentication/social/"]{display:none!important}');
     sheet.insertRule('#sign-in-options-extra:has(a[href*="/authentication/social/"]){display:none!important}');
     document.adoptedStyleSheets = [].concat(Array.from(document.adoptedStyleSheets || []), sheet);
