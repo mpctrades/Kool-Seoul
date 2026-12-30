@@ -452,6 +452,9 @@ function concertDate(startsAt: Date, language: Language, timezone: string) {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: timezone }).format(startsAt);
 }
 
+/** Version 1 shows the concerts but sends no alert about them (KPOP_CONCERT_ALERTS=1 turns them on). */
+const CONCERT_ALERTS = () => process.env.KPOP_CONCERT_ALERTS === '1';
+
 /**
  * Concert announced: once per new concert in Europe, to the group's followers.
  * Reminder: once per concert and device, 30 days before, or 15 days before when delivery from Seoul
@@ -462,6 +465,8 @@ export async function queueConcertAlerts() {
   const { rows: announced } = await pool.query(
     `UPDATE kpop_concerts SET announced_at = now() WHERE announced_at IS NULL AND starts_at > now() RETURNING *`,
   );
+  // Off: still marked as announced, so turning alerts on later does not tell old news.
+  if (!CONCERT_ALERTS()) return;
   for (const c of announced.filter((c) => isEurope(c.country))) {
     for (const device of await followersOf(c)) {
       if (!allows(device.alert_prefs, 'kpop_concert')) continue;

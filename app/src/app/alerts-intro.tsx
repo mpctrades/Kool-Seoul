@@ -14,7 +14,6 @@ const FOLLOW: { title: StringKey; points: Point[] } = {
   points: [
     { icon: 'time-outline', text: 'intro.followPreorders' },
     { icon: 'musical-notes-outline', text: 'intro.followReleases' },
-    { icon: 'calendar-outline', text: 'intro.followConcerts' },
   ],
 };
 const WISHLIST: { title: StringKey; points: Point[] } = {

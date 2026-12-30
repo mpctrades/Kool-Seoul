@@ -14,7 +14,7 @@ import { notificationState, turnOnNotifications } from '@/lib/notifications';
 
 const SECTIONS: { title: StringKey; keys: PrefKey[] }[] = [
   { title: 'prefs.wishlist', keys: ['backInStock', 'priceDrop', 'almostSoldOut', 'newVariants', 'wishlistReminder'] },
-  { title: 'prefs.kpop', keys: ['kpopReleases', 'kpopConcerts'] },
+  { title: 'prefs.kpop', keys: ['kpopReleases'] },
   { title: 'prefs.orders', keys: ['orderTracking', 'cartReminder'] },
   { title: 'prefs.news', keys: ['promotions'] },
   { title: 'prefs.quiet', keys: ['quietHours'] },

@@ -208,6 +208,22 @@ describe('Shopify updates in the database', { skip: !TEST_DB ? 'TEST_DATABASE_UR
       await syncConcerts(log);
       assert.equal((await stored()).length, 2);
     }
+    // Version 1: a concert added later is shown but not told, and stays untold when alerts are turned on afterwards.
+    await pool.query(`INSERT INTO kpop_follows (device_id, group_key) VALUES ($1, 'TESTARTISTA')`, [device]);
+    const { queueConcertAlerts } = await import('./kpop');
+    const told = async () => (await pool.query(`SELECT count(*)::int AS n FROM notifications WHERE device_id = $1 AND kind LIKE 'kpop_concert%'`, [device])).rows[0].n;
+    const french = (soon: number) => pool.query(
+      `INSERT INTO kpop_concerts (id, group_key, title, artist, city, country, venue, starts_at) VALUES ($1, 'TESTARTISTA', 'T', 'TESTARTISTA', 'Paris', 'FR', '', now() + make_interval(days => $2))`,
+      [`web:${soon}:TESTARTISTA:paris`, soon]);
+    await french(5);
+    await queueConcertAlerts();
+    assert.equal(await told(), 0);
+    process.env.KPOP_CONCERT_ALERTS = '1';
+    await pool.query(`DELETE FROM kpop_concerts WHERE city = 'Paris' AND group_key = 'TESTARTISTA'`);
+    await french(200);
+    await queueConcertAlerts();
+    assert.equal(await told(), 1, 'the switch turns them on');
+    delete process.env.KPOP_CONCERT_ALERTS;
     shop = () => calendar(cr('05', 'TESTARTISTA'));
     await syncConcerts(log);
     assert.deepEqual((await stored()).map((c) => c.artist), ['TESTARTISTA'], 'a concert taken off the page goes');

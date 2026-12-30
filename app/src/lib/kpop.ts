@@ -1,8 +1,8 @@
 /**
  * K-pop (iPhone only): the shop's K-pop artists, the ones this phone follows, artist pages and concerts, from the
  * Kool Seoul server (server/src/kpop-api.ts). Following an artist is what turns on its alerts (new releases,
- * pre-orders, concerts); the two K-pop switches in Alert settings turn each kind on or off for all artists, and each
- * artist page has its own switches (kept by the server; hidden with a server that does not have them yet).
+ * pre-orders; none about concerts in version 1); the K-pop switch in Alert settings turns them on or off for all
+ * artists, and each artist page has its own switches (kept by the server; hidden with a server that does not have them yet).
  *
  * The followed list is kept on the phone and sent whole to the server (PUT /api/kpop/follows), as the server
  * expects: a tap works offline and is sent when the server can be reached. The artist list is kept on the phone

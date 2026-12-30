@@ -8,7 +8,7 @@ import { File, Paths } from 'expo-file-system';
 import { setCartReminderEnabled } from '@/lib/notifications';
 import { callServer } from '@/lib/push-server';
 
-/** The switches shown, in the server's names. */
+/** The server's switches. kpopConcerts is not shown: no concert alerts in version 1. */
 export const PREF_KEYS = [
   'backInStock',
   'priceDrop',
