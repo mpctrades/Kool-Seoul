@@ -44,8 +44,13 @@ export const SUB_PAGE_SCRIPT = `document.documentElement.classList.add('ks-app-s
  * Android and the website keep it.
  */
 export const SKIN_ANALYSIS_ON_IPHONE = false;
-const HIDE_SKIN_ANALYSIS = `var skin = /^((?:[/]ja)?)[/]pages[/]skin-analysis[/]?$/.exec(location.pathname);
+const HIDE_SKIN_ANALYSIS = `var skin = /^((?:[/][a-z]{2}(?:-[a-z]{2})?)?)[/]pages[/]skin(?:-|%2d)analysis/i.exec(location.pathname);
   if (skin) { location.replace(skin[1] + '/collections/skincare'); return; }`;
+
+/** iPhone: the analysis itself (a program on another address, shown in a frame of that page) never loads, whatever leads to it. */
+export function isSkinAnalysisProgram(url: string) {
+  return !SKIN_ANALYSIS_ON_IPHONE && /^https?:\/\/staff\.mapetitecoree\.com(:\d+)?\/(ks)?diag([/?#-]|$)/i.test(url);
+}
 
 /**
  * iPhone only, on every store page, before APP_MODE_SCRIPT: the app has its own bars, search and menus, so the site's
@@ -57,7 +62,7 @@ const HIDE_SKIN_ANALYSIS = `var skin = /^((?:[/]ja)?)[/]pages[/]skin-analysis[/]
 const IOS_CSS =
   'html.ks-ios .ks11-bar,html.ks-ios #shopify-section-header{display:none!important}' +
   'html.ks-ios #ks11dr{box-shadow:none!important}' +
-  (SKIN_ANALYSIS_ON_IPHONE ? '' : 'html.ks-ios a[href*="/pages/skin-analysis"]{display:none!important}');
+  (SKIN_ANALYSIS_ON_IPHONE ? '' : 'html.ks-ios a[href*="/pages/skin-analysis"]{display:none!important}html.ks-ios .prd-grid>.col:has(a[href*="/pages/skin-analysis"]){display:none!important}');
 export const IOS_APP_SCRIPT = `(function () {
   var root = document.documentElement;
   if (!root) return;
