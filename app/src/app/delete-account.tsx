@@ -1,10 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, Stack } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, router, Stack } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AccountErasure, erasureAvailable } from '@/components/account-erasure';
+import { SiteWebView } from '@/components/site-webview';
 import { Brand } from '@/constants/brand';
+import { useSignedIn } from '@/lib/account';
 import { forgetPrefs } from '@/lib/alert-prefs';
 import { forgetAlerts } from '@/lib/alerts';
 import { t } from '@/lib/i18n';
@@ -13,6 +16,7 @@ import { openSitePage } from '@/lib/navigation';
 import { forgetOrders } from '@/lib/orders';
 import { deleteServerData } from '@/lib/push-server';
 import { clearRecentSearches } from '@/lib/recent-searches';
+import { clearWishlist } from '@/lib/wishlist';
 
 /** Delete my account: iPhone only (Android opens the website's page). */
 export default function DeleteAccountRoute() {
@@ -22,12 +26,38 @@ export default function DeleteAccountRoute() {
 
 /**
  * Two different things, each with its own confirmation:
- *  - the shop account: the shop's team deletes it. There is no API for it: the request is the form on the website's
- *    page (its email proves whose account it is), and this screen opens it there;
+ *  - the shop account: erased by Shopify after a new sign-in (components/account-erasure.tsx) when the server offers it;
+ *    otherwise the shop's team does it, from the form on the website's page, which this screen opens;
  *  - the app's data on the alerts server: erased at once by the server.
  */
 function DeleteAccountScreen() {
   const [app, setApp] = useState<'idle' | 'deleting' | 'done' | 'failed'>('idle');
+
+  // null: not known yet.
+  const [automatic, setAutomatic] = useState<boolean | null>(null);
+  const [account, setAccount] = useState<'idle' | 'erasing' | 'done'>('idle');
+  const signedIn = useSignedIn();
+  useEffect(() => {
+    void erasureAvailable().then(setAutomatic);
+  }, []);
+
+  const startErasure = () =>
+    signedIn
+      ? Alert.alert(t('delete.accountAsk'), t('erase.askText'), [
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('delete.continue'), style: 'destructive', onPress: () => setAccount('erasing') },
+        ])
+      : Alert.alert(t('erase.signInFirst'), t('erase.signInFirstText'), [
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('prefs.signIn'), onPress: () => router.navigate('/account') },
+        ]);
+
+  /** The account is being erased: nothing of it stays on this iPhone either. */
+  const accountErased = () => {
+    clearWishlist();
+    setAccount('done');
+    void deleteApp();
+  };
 
   const askAccount = () =>
     Alert.alert(t('delete.accountAsk'), t('delete.accountAskText'), [
@@ -55,22 +85,55 @@ function DeleteAccountScreen() {
       { text: t('delete.appButton'), style: 'destructive', onPress: () => void deleteApp() },
     ]);
 
+  const title = <Stack.Screen options={{ title: t('shop.deleteAccount'), headerBackButtonDisplayMode: 'minimal', headerBackTitle: t('common.back') }} />;
+  if (account === 'erasing') {
+    return (
+      <SafeAreaView style={styles.screen} edges={['bottom']}>
+        {title}
+        <AccountErasure onDone={accountErased} onCancel={() => setAccount('idle')} />
+      </SafeAreaView>
+    );
+  }
+  if (account === 'done') {
+    return (
+      <SafeAreaView style={styles.screen} edges={['bottom']}>
+        {title}
+        <View style={styles.content}>
+          <View style={styles.result} accessible accessibilityLiveRegion="polite">
+            <Ionicons name="checkmark-circle" size={26} color={Brand.pink} />
+            <Text style={styles.title}>{t('erase.doneTitle')}</Text>
+          </View>
+          <Text style={styles.text}>{t('erase.doneText')}</Text>
+        </View>
+        {/* Signs the customer out of the website on this iPhone. */}
+        <View style={styles.hidden} pointerEvents="none" accessibilityElementsHidden>
+          <SiteWebView path="/account/logout" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <Stack.Screen options={{ title: t('shop.deleteAccount'), headerBackButtonDisplayMode: 'minimal', headerBackTitle: t('common.back') }} />
+      {title}
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <Text style={styles.title} accessibilityRole="header">
             {t('delete.accountTitle')}
           </Text>
           <Text style={styles.text}>{t('delete.accountText')}</Text>
-          {([t('delete.step1'), t('delete.step2'), t('delete.step3')] as const).map((step, i) => (
+          {(automatic ? [t('erase.step1'), t('erase.step2'), t('erase.step3')] : [t('delete.step1'), t('delete.step2'), t('delete.step3')]).map((step, i) => (
             <View key={i} style={styles.step} accessible>
               <Text style={styles.stepNumber}>{i + 1}</Text>
               <Text style={[styles.text, { flex: 1 }]}>{step}</Text>
             </View>
           ))}
-          <Pressable onPress={askAccount} style={({ pressed }) => [styles.button, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+          <Pressable
+            onPress={automatic ? startErasure : askAccount}
+            disabled={automatic === null}
+            style={({ pressed }) => [styles.button, (pressed || automatic === null) && { opacity: 0.8 }]}
+            accessibilityRole="button"
+          >
             <Text style={styles.buttonText}>{t('delete.accountButton')}</Text>
           </Pressable>
         </View>
@@ -120,5 +183,6 @@ const styles = StyleSheet.create({
   outlineText: { fontSize: 16, fontWeight: '700', color: Brand.pink, textAlign: 'center' },
   result: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   resultText: { flex: 1, fontSize: 15, fontWeight: '600', color: Brand.ink },
+  hidden: { height: 1, opacity: 0, overflow: 'hidden' },
   failed: { fontSize: 15, fontWeight: '600', color: Brand.ink },
 });

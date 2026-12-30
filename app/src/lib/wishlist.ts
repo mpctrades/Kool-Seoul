@@ -153,6 +153,24 @@ export function removeFromWishlist(handle: string) {
   sendRemovals();
 }
 
+/** The account was deleted: its list leaves this iPhone too, on the website's side and here. */
+export function clearWishlist() {
+  const all = [...reported];
+  const page = [...pages].find((p) => onSite(p.url()));
+  page?.run(`(function () {
+  try {
+    localStorage.setItem(${JSON.stringify(WL_KEY)}, '[]');
+    ['kswl_owner', 'kswl_base', 'ksGuestWishlist'].forEach(function (k) { localStorage.removeItem(k); });
+    window.dispatchEvent(new StorageEvent('storage', { key: ${JSON.stringify(WL_KEY)} }));
+  } catch (e) {}
+})(); true;`);
+  forgetAlertsOf(all);
+  // Without a page to write to, the next one that opens takes them off.
+  pending = page ? new Set() : new Set(all);
+  if (page) reported = [];
+  changed();
+}
+
 /**
  * Saves the product of the page shown, through `run` (a script in that page): the page's own heart is tapped, so the
  * website's rules apply (it keeps the account's list up to date; a guest's stays on the phone). The page then reports

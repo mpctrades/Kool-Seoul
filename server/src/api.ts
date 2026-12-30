@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
+import { accountErasureRoutes, noteSignInForErasure } from './account-erasure';
 import { saveCart, type CartSnapshot } from './carts';
 import { appSecret, verifyCustomerLink } from './customer-link';
 import { pool, transaction } from './db';
@@ -115,6 +116,7 @@ export async function apiRoutes(app: FastifyInstance) {
 
   app.register(kpopRoutes);
   app.register(orderRoutes);
+  app.register(accountErasureRoutes);
 
   /** Called at launch and when the push token, the language or the logged-in customer changes. */
   app.put<{ Body: { platform: 'ios' | 'android'; language: string; pushToken?: string | null; timezone?: string; country?: string; customer?: { customerId: number | string; ts: number; sig: string } | null } }>(
@@ -187,6 +189,7 @@ export async function apiRoutes(app: FastifyInstance) {
       } else {
         await pool.query('UPDATE devices SET customer_id = NULL WHERE install_id = $1 AND customer_id IS NOT NULL', [id]);
       }
+      await noteSignInForErasure(id, linked ? { customerId: customerId!, ts: customer!.ts } : null);
       return { ok: true };
     },
   );
