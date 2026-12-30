@@ -28,10 +28,12 @@ theme, Shopify settings and the Android app are not changed.
 
 ## What the app cannot turn off
 
-- **Orders sent by Shopify's servers.** The Meta and Google apps can also send orders directly from Shopify ("data sharing"
-  in each app's settings). No app or theme code can stop that. It has to be checked in Shopify before the App Privacy
-  answers are sent to Apple: see `app-store-checklist.md`.
-- **Checkout opened in Safari** ("Pay in Safari") is the normal website, with its trackers and cookie banner.
+- **Orders sent from servers.** Since build 3 the app tells Shopify "no" to marketing, preferences and data sale for its
+  visitors (`PRIVACY_CHOICE_SCRIPT`, Shopify's Customer Privacy API). Checked on 30 December 2026: the choice stays in the
+  shop, the cart, the checkout and after the sign-in page. What each connected app then does on its own servers has to be
+  checked with a test order: see `app-store-checklist.md`.
+- **Checkout opened in Safari** ("Pay in Safari") is the normal website. The link carries the same "no"
+  (`app/src/lib/private-checkout.ts`), so its marketing pixels do not load there.
 
 ## Side effect
 

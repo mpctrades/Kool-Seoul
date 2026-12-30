@@ -86,7 +86,7 @@ export const IOS_APP_SCRIPT = `(function () {
  *  2. Scripts and requests to the trackers' own addresses are dropped (some apps load theirs without the manager).
  *
  * Lists by address, on purpose: anything not named here (payment, reviews, the shop's own server) is left alone.
- * Their servers can still get orders from Shopify itself: that is set in Shopify, not here.
+ * Their servers can still get orders from Shopify itself: PRIVACY_CHOICE_SCRIPT says no to that.
  */
 const TRACKER_HOSTS =
   '(^|[.])(facebook[.]net|googletagmanager[.]com|google-analytics[.]com|googleadservices[.]com|googlesyndication[.]com|doubleclick[.]net|merchant-center-analytics[.]goog|wetracked[.]io|omnisnippet1[.]com|omnisrc[.]com|omnisend[.]com|omnisendlink[.]com|soundestlink[.]com|pushowl[.]com|brevo[.]com|uppromote[.]com|secomapp[.]com|tiktok[.]com|clarity[.]ms|hotjar[.]com)$|^analytics[.]google[.]com$|^tracking[.]aws[.]judge[.]me$';
@@ -162,6 +162,43 @@ export const NO_TRACKERS_SCRIPT = `(function () {
   };
 })();
 `;
+/**
+ * iPhone only, on every shop page: tells Shopify "no" to marketing, preferences and data sale or sharing for this visitor,
+ * with Shopify's own Customer Privacy API. Shopify keeps the choice for the cart, the checkout and the order, so it also
+ * covers what NO_TRACKERS_SCRIPT cannot see: sharing from Shopify's servers. Analytics is left as it is (the shop's own
+ * visit reports). A "yes" given later in the cookie banner is turned back to "no": the app never tracks.
+ * "Pay in Safari" has none of the app's cookies: lib/private-checkout.ts carries the choice there.
+ */
+export const PRIVACY_CHOICE_SCRIPT = `(function () {
+  if (window.__ksPrivacyChoice || !/(^|[.])koolseoul[.]com$/.test(location.hostname)) return;
+  window.__ksPrivacyChoice = 1;
+  var NO = { marketing: false, preferences: false, sale_of_data: false }, saving = false, tries = 0;
+  function save() {
+    var api = window.Shopify && window.Shopify.customerPrivacy;
+    if (!api || !api.setTrackingConsent || !api.currentVisitorConsent || saving) return;
+    var now = api.currentVisitorConsent() || {};
+    if (now.marketing === 'no' && now.preferences === 'no' && now.sale_of_data === 'no') return;
+    if (tries++ > 4) return;
+    saving = true;
+    api.setTrackingConsent(NO, function (e) {
+      saving = false;
+      if (e && e.error) setTimeout(save, 2000);
+    });
+  }
+  document.addEventListener('visitorConsentCollected', function () { setTimeout(save, 0); });
+  var waited = 0;
+  (function start() {
+    var shop = window.Shopify;
+    if (shop && shop.loadFeatures) {
+      try { shop.loadFeatures([{ name: 'consent-tracking-api', version: '0.1' }], function (e) { if (!e) save(); }); } catch (e) {}
+      return;
+    }
+    // Not on the checkout and account pages: Shopify already has the choice there.
+    if ((waited += 100) < 15000) setTimeout(start, 100);
+  })();
+})();
+`;
+
 /** The same list for frames, asked by the WebView before it loads one. */
 export function isTrackerUrl(url: string) {
   const m = /^https?:\/\/([^/?#:]+)[^/?#]*([^?#]*)/i.exec(url);
