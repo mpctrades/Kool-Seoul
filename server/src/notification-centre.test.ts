@@ -24,6 +24,7 @@ describe('notification centre', { skip: !TEST_DB ? 'TEST_DATABASE_URL not set' :
   let app: FastifyInstance;
   let pool: typeof import('./db').pool;
   let transaction: typeof import('./db').transaction;
+  let sendPending: typeof import('./push').sendPending;
   let handleOrderCreated: typeof import('./orders').handleOrderCreated;
   const installs: string[] = [];
 
@@ -32,6 +33,8 @@ describe('notification centre', { skip: !TEST_DB ? 'TEST_DATABASE_URL not set' :
     process.env.DATABASE_URL = TEST_DB;
     process.env.APP_SECRET = SECRET;
     ({ pool, transaction } = await import('./db'));
+    process.env.PUSH_DRY_RUN = '1'; // nothing goes to Expo
+    ({ sendPending } = await import('./push'));
     ({ handleOrderCreated } = await import('./orders'));
     const { apiRoutes } = await import('./api');
     const Fastify = (await import('fastify')).default;
@@ -166,6 +169,62 @@ describe('notification centre', { skip: !TEST_DB ? 'TEST_DATABASE_URL not set' :
     assert.ok(!(await centre(phone)).some((n) => n.id === rows[0].id), 'old order alert hidden');
     await markRead(phone);
     assert.equal(await isRead(rows[0].id), false);
+  });
+
+  /** Gives the phone a push token and no "do not disturb", so only the account rule decides. */
+  async function allowPush(install: string, registeredMinutesAgo = 0) {
+    await pool.query(
+      `UPDATE devices SET push_token = $2, alert_prefs = COALESCE(alert_prefs, '{}') || '{"quietHours": false}',
+         updated_at = now() - make_interval(mins => $3) WHERE install_id = $1`,
+      [install, `ExponentPushToken[${install}]`, registeredMinutesAgo],
+    );
+  }
+  async function pushed(id: number) {
+    const log = { info() {}, warn() {}, error() {} } as unknown as Parameters<typeof sendPending>[0];
+    await sendPending(log);
+    return (await pool.query('SELECT status, error FROM notifications WHERE id = $1', [id])).rows[0] as { status: string; error: string | null };
+  }
+
+  test("order pushes: sent only while the order's account is signed in", async () => {
+    const phone = await newPhone(ACCOUNT_A);
+    await allowPush(phone);
+    assert.equal((await pushed(await orderFromPhone(phone, ACCOUNT_A))).status, 'sent', 'A signed in');
+
+    const toB = await orderFromPhone(phone, ACCOUNT_A);
+    await signIn(phone, ACCOUNT_B);
+    await allowPush(phone);
+    assert.deepEqual(await pushed(toB), { status: 'skipped', error: 'order account not signed in' }, 'B signed in');
+    assert.ok(!(await centre(phone)).some((n) => n.id === toB), 'hidden from B');
+
+    await signIn(phone, ACCOUNT_A);
+    assert.ok((await centre(phone)).some((n) => n.id === toB), 'in the centre when A signs back in');
+
+    const signedOut = await orderFromPhone(phone, ACCOUNT_A);
+    await signIn(phone, null);
+    await allowPush(phone, 10);
+    assert.equal((await pushed(signedOut)).status, 'skipped', 'signed out');
+  });
+
+  test('order pushes: an app just launched waits to know who is signed in', async () => {
+    const phone = await newPhone(ACCOUNT_A);
+    const alert = await orderFromPhone(phone, ACCOUNT_A);
+    await signIn(phone, null); // the launch, before a store page has loaded
+    await allowPush(phone);
+    assert.equal((await pushed(alert)).status, 'pending');
+    await signIn(phone, ACCOUNT_A);
+    await allowPush(phone);
+    assert.equal((await pushed(alert)).status, 'sent');
+  });
+
+  test('order pushes: none for a guest order; other alerts do not need an account', async () => {
+    const phone = await newPhone(null);
+    await allowPush(phone);
+    assert.equal((await pushed(await orderFromPhone(phone, null))).status, 'skipped');
+    const { rows } = await pool.query(
+      `INSERT INTO notifications (device_id, kind, title, body, data) VALUES ($1, 'back_in_stock', 'T', 'B', '{}') RETURNING id`,
+      [await deviceId(phone)],
+    );
+    assert.equal((await pushed(rows[0].id)).status, 'sent');
   });
 
   test('skipped alerts: only those not sent because notifications are off are shown', async () => {

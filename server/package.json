@@ -8,7 +8,7 @@
     "start": "tsx src/index.ts",
     "migrate": "tsx src/migrate.ts",
     "typecheck": "tsc",
-    "test": "tsx --test src/*.test.ts",
+    "test": "tsx --test --test-concurrency=1 src/*.test.ts",
     "webhooks": "tsx src/register-webhooks.ts",
     "test-push": "tsx src/send-test.ts",
     "kpop-sync": "tsx src/sync-kpop.ts",

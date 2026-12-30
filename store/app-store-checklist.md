@@ -11,9 +11,9 @@ The iPhone version of [`play-console-checklist.md`](play-console-checklist.md). 
 | First look at the app on iPhone screens, SE to Pro Max (section 7) | iOS dev | **To do**: it builds for the simulator, but has not been seen running yet |
 | Which Apple Developer account (MPC Trades' existing one, or a new one) | Arthur | **To decide first**: nothing below can start without it |
 | **Native features for guideline 4.2** (section 5) | iOS dev + Arthur | **To decide**: native Wishlist built (18 Dec); notification centre and alert settings built (25 Dec, need the server change live); K-pop tab, artist pages and concert calendar built (28 Dec, branch `ios-kpop`, need `KPOP_ENABLED=1` on the server); order tracking not built. Six tabs on iPhone (brief: five, no Cart): to decide |
-| **Order alerts reach the phone, not the account** (section 3) | Arthur + server | **Known privacy problem, to decide before submitting** (Android and iPhone) |
+| **Order alerts reach the phone, not the account** (section 3) | Arthur + server | Fixed in the code (30 Dec): **Arthur to agree, then deploy the server** (changes Android too) |
 | **Tracking permission** for the shop's ad pixels (section 3) | Arthur + theme | **To decide before the privacy answers** |
-| Privacy page: add iPhone, the alert server and push tokens (section 3) | Owner | **To do before submitting** |
+| Privacy page: add iPhone (section 3) | Owner | Text ready (30 Dec): **publish after the server deploy**, with the delete-account page |
 | Push key (APNs), `apple-app-site-association` file (sections 1 and 2) | Account admin, theme/hosting | To do |
 | Checkout with Apple Pay and PayPal on a real iPhone | iOS dev | To do |
 | Screenshots, listing, demo account, TestFlight, review | iOS dev + Arthur | To do |
@@ -74,13 +74,10 @@ day to notice; reinstall the app to test.
 
 **Privacy policy URL**: https://koolseoul.com/pages/app-privacy
 
-### Out of date since the alert server was added
+### Pages to publish
 
-`data-safety.md`, `privacy-policy-app.md` (live page) and `delete-account-page.md` say that the app has no server and
-no push token, and keeps nothing about the customer. Since commit 98093a2 the app sends `api.koolseoul.com` a random
-install ID, push token, language, time zone, country, the wishlist, the signed-in customer's ID and opened alerts
-(`app/src/lib/push-server.ts`). The page also names Android only. Update the page before submitting. The Play
-answers have the same problem: they belong to the Android side.
+The live page (17 Dec) describes the alert server but names Android only. The new text is in `privacy-policy-app.md`,
+and `delete-account-page.md` is corrected too (it said the server keeps nothing). Publish both after the server deploy.
 
 ### Tracking permission: decide first
 
@@ -118,18 +115,18 @@ Data collected by the shop's pages counts as collected by the app. From `data-sa
 - Not collected: precise location, contacts, health, browsing outside the shop, crash data (no crash reporting yet).
 - Privacy manifest (`PrivacyInfo.xcprivacy`): added to the build by Expo.
 
-### Known privacy problem: order alerts go to the phone, not the account (Android and iPhone)
+### Order alerts: only for the account that placed the order (Android and iPhone)
 
-**To decide before submitting.** The server links an app order to the phone it was paid from (its cart), not to the
-shop account. So when a customer signs out and someone else uses the app on that phone (a shared or passed-on phone),
-the pushes about the first customer's order ("shipped", "out for delivery", "delivered", with the order number and a
-product picture) still arrive on that phone. This is how it already works on Android today.
+Until the server change of 30 Dec is live, pushes about an order go to the phone it was paid from, even after the
+customer signed out or someone else signed in. With it (`server/src/push.ts`), they are sent only while the order's
+account is signed in on that phone. **Guest orders then get no order push, on Android too**: Arthur must agree first.
+One held back shows in the notification centre when the account signs back in. No migration needed after `019`.
 
-The notification centre is not affected: since 25 Dec (server migration `019_order_alert_account.sql`) it shows order
-alerts only while the account that placed the order is signed in on the phone, and never guest orders. Only the pushes
-themselves are left. Ways to fix, for the server: send order pushes only while the order's account is still signed in
-on that phone (a guest order would then get none), or leave out the order number and picture from the push text.
-Mention whichever is chosen in the privacy page and the App Privacy answers.
+Before the deploy, check on the live server that signed-in phones are linked (`devices.customer_id`) and that recent
+orders have a `customer_id`: orders from before migration `019` have none, so they get no more pushes.
+
+**Still open**: the My orders screen (iPhone, `GET /api/orders`) lists every order paid on the phone, whoever is
+signed in. The privacy text says so.
 
 ### Account deletion (guideline 5.1.1(v))
 

@@ -8,23 +8,33 @@ Facts come from `data-safety.md`; change both together.
 **Before publishing**: the company is filled in as the site footer shows it (MPC Trades, Seoul); add the full
 street address if you want it shown. Published on 17 December 2026.
 
+**Version of 30 December 2026 (adds iPhone): not published yet.** Publish it only once the server with the order alert
+rule ("only while the account that placed the order is signed in") is live: until then that sentence is not true.
+If the ad pixels are switched off in the app, also change "Shop pages in the app".
+
 ---
 
 ## Kool Seoul mobile app
 
-The Kool Seoul app (Android) shows our shop, koolseoul.com, with native tabs, a cart badge and a cart reminder.
+The Kool Seoul app (iPhone and Android) shows our shop, koolseoul.com, with native tabs, a cart badge and a cart reminder.
+The iPhone app also has its own wishlist, search, K-pop, order tracking and notification screens.
 
 **What the app keeps**
 
 - **Alerts server** (api.koolseoul.com, run by MPC Trades): to send you alerts, the app registers with our
   server. It sends a random install number made by the app, the notification address of your phone (a push
-  token from Google Firebase, through Expo's push service), the app language, your phone's time zone and
+  token, delivered through Expo's push service and Apple on iPhone or Google Firebase on Android), the app language, your phone's time zone and
   country setting, and:
   - the products in your wishlist and their prices, for "back in stock" and "price drop" alerts;
   - when you are signed in, your shop customer number (signed by the shop), and the cart you pay in the app, so
     we can tell you when your order is confirmed, shipped and delivered. Shopify then sends our server that
     order's number, items, total and delivery status;
-  - which alerts you opened.
+  - on iPhone, the K-pop artists you follow;
+  - your alert settings, and which alerts you opened.
+
+  Order alerts are sent only while the account that placed the order is signed in on that phone. Guest orders get
+  no order alerts in the app; the shop's emails still come. On iPhone, My orders lists the orders paid in the app
+  on that phone, whoever is signed in.
 
   No name, email, address or phone number is sent to this server. An install the app has not opened for 12
   months is deleted with all its data. We use this only to send your alerts and show your orders in the app;
@@ -39,11 +49,13 @@ The Kool Seoul app (Android) shows our shop, koolseoul.com, with native tabs, a 
   you when it arrives (and to send our newsletter only if you tick it).
 - **Cart reminder**: when your cart has items, the app schedules one reminder on your phone for the next day.
   It keeps a short note of which cart it reminded you about, on the phone only.
+- **Searches on iPhone**: the app keeps your last 8 searches on the phone only. The results are pages of our shop
+  (see below).
 - **Language**: phones set to Japanese open the Japanese pages of the shop. No location is used.
 - The first page of each screen carries `utm_source=app`, so the shop's statistics can count visits from the
   app. It carries no identifier.
-- **Camera**: only when you choose "Take a photo" on the shop's photo search, the phone's camera app opens.
-  The app records nothing.
+- **Camera**: only when you choose "Take a photo" on the shop's photo search, the phone's camera opens.
+  The app itself keeps no photo.
 
 **Shop pages in the app**
 
@@ -55,12 +67,13 @@ marketing, affiliate tracking), also described in that policy.
 
 **Notifications**: the app sends alerts about your wishlist (back in stock, price drop), your orders
 (confirmed, shipped, delivered), new arrivals and shop news. The cart reminder is created on your phone. You can
-turn notifications off in Android settings at any time; the app then stops receiving them.
+turn notifications off in your phone's settings (iPhone or Android) at any time; the app then stops receiving them.
 
 **Deleting your data**: uninstalling the app erases everything it kept on the phone; our alerts server deletes
-that install's data 12 months after its last use, or straight away if you ask at contact@koolseoul.com. To delete your shop
+that install's data 12 months after its last use, or straight away if you ask at contact@koolseoul.com. On iPhone
+you can also delete it yourself, at once: Shop tab → More → Delete my account → Delete app data. To delete your shop
 account and its data, see https://koolseoul.com/pages/delete-account or write to contact@koolseoul.com.
 
 **Contact**: contact@koolseoul.com · MPC Trades, Seoul, South Korea
 
-_Last updated: 17 December 2026_
+_Last updated: 30 December 2026_ (put the day you publish it)

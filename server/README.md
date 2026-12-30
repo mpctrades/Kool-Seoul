@@ -69,7 +69,8 @@ releases and their pre-orders, last day of a pre-order, lightsticks and merch (t
 `SM-Goods`), back in stock. An alert needs both its artist switch and the general one. The first sync only records the
 catalog: it tells nobody anything.
 Orders (service, on by default, never capped): confirmed, shipped (a pre-order gets its own message),
-out for delivery, delivered.
+out for delivery, delivered. Pushed only while the account that placed the order is signed in on the phone (iPhone and
+Android), so a guest order gets none; one held back is in the notification centre when the account signs back in.
 
 Ground rules (`src/ground-rules.ts`, unit-tested), applied at send time in `src/push.ts`:
 - **Cap**: 2 commercial notifications a day (customer's day), 1 promotion a week; order messages don't count.

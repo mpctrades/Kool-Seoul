@@ -51,8 +51,8 @@ async function notify(client: pg.PoolClient, orderId: number, step: OrderStep, p
   const language = order.language as Language;
   const { title, body } = preorderTitle ? preorderShippedMessage(preorderTitle, order.name, language) : orderMessage(step, order.name, language);
   await client.query(
-    // customer_id: the order's account. The notification centre shows the alert only while it is signed in
-    // (src/notification-centre.ts); the push itself is sent as before.
+    // customer_id: the order's account. The alert is pushed (src/push.ts) and shown in the notification centre
+    // (src/notification-centre.ts) only while that account is signed in on the phone.
     `INSERT INTO notifications (device_id, kind, title, body, image, data, reason, customer_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [order.device_id, kind, title, body, order.image, { type: kind, step, order: orderId, path: `app:/orders/${orderId}` },
       { rule: kind, step, order: orderId }, order.customer_id ?? null],

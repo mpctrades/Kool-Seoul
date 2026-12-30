@@ -4,6 +4,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { LOCKS, pool, withLock } from './db';
 import { decide, isRestock, nextMorning, RESTOCK_GROUP_MINUTES, startOfLocalDay, STORE_NEWS, STORE_NEWS_EVERY_UPDATE, type SendKind } from './ground-rules';
 import { groupedRestockMessage } from './messages';
+import { NOT_SIGNED_IN, ORDER_KINDS } from './notification-centre';
 import { DEFAULT_PREFS, DEFAULT_TIMEZONE, QUIET_HOURS } from './preferences';
 import { fetchStoreProduct, type Language } from './shopify';
 
@@ -25,6 +26,10 @@ type Pending = {
   push_token: string | null;
   language: Language;
   timezone: string | null;
+  /** Order alerts: the order's account is the one signed in on the phone. */
+  account_signed_in: boolean;
+  /** The phone registered moments ago without an account: the app says who is signed in once a store page has loaded. */
+  account_unsure: boolean;
 };
 
 /** Android channel created by the app (src/lib/push.ts): high importance, shown on the lock screen. */
@@ -77,6 +82,13 @@ async function filterPending(rows: Pending[]): Promise<Pending[]> {
   const noToken = rows.filter((r) => !out.has(r.id) && !Expo.isExpoPushToken(r.push_token));
   await skip(noToken.map((r) => r.id), 'no push token');
   for (const r of noToken) out.add(r.id);
+
+  // Order alerts belong to the account that placed the order: never pushed to a phone where someone else, or nobody,
+  // is signed in. Guest orders have no account, so no push. Every launch registers the phone without an account
+  // until a store page has loaded: the alert waits for that (stays pending) rather than being lost.
+  const orders = rows.filter((r) => !out.has(r.id) && (ORDER_KINDS as readonly string[]).includes(r.kind) && !r.account_signed_in);
+  await skip(orders.filter((r) => !r.account_unsure).map((r) => r.id), NOT_SIGNED_IN);
+  for (const r of orders) out.add(r.id);
 
   // Time-limited messages (last day of a pre-order): never delivered after their deadline.
   const expired = rows.filter((r) => !out.has(r.id) && r.data.expiresAt && Date.parse(r.data.expiresAt as string) <= Date.now());
@@ -161,7 +173,9 @@ async function sendPendingNow(log: FastifyBaseLogger) {
   if (await sendingPaused()) return;
   const { rows } = await pool.query<Pending>(
     `SELECT n.id, n.device_id, n.kind, n.product_id, n.title, n.body, n.image, n.data, n.created_at,
-       d.push_token, d.language, d.timezone
+       d.push_token, d.language, d.timezone,
+       COALESCE(n.customer_id = d.customer_id, false) AS account_signed_in,
+       (n.customer_id IS NOT NULL AND d.customer_id IS NULL AND d.updated_at > now() - interval '5 minutes') AS account_unsure
      FROM notifications n JOIN devices d ON d.id = n.device_id
      WHERE n.status = 'pending' AND (n.send_after IS NULL OR n.send_after <= now()) AND NOT (
        COALESCE((d.alert_prefs->>'quietHours')::boolean, $1)

@@ -6,12 +6,16 @@ visible. Then enter https://koolseoul.com/pages/delete-account in Play Console �
 The app opens this page from **Shop tab → More → Delete my account** (and the privacy page from
 **Privacy policy** just above it), so both pages must be live before the app is released.
 
+**The "Kool Seoul app" paragraph was corrected on 30 December 2026: the live page still has to be updated.**
+
 ---
 
 ## Delete my account and data
 
-**Kool Seoul app**: the app keeps nothing about you on our side. Everything it stores (the cart reminder
-note) stays on your phone and is erased when you uninstall the app.
+**Kool Seoul app**: uninstalling the app erases what it kept on your phone. Our alerts server keeps your wishlist,
+followed artists, alerts, alert settings and the orders paid in the app, to send your alerts. On iPhone, delete it at once in
+**Shop tab → More → Delete my account → Delete app data**. On Android, ask at **contact@koolseoul.com**. Without a
+request, it is deleted 12 months after the app was last opened.
 
 **Shop customer account**: to delete your account (name, email, addresses, wishlist, order history), fill in
 the form below, or email **contact@koolseoul.com** from your account's email address with the subject
