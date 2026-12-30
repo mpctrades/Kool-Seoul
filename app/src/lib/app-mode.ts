@@ -58,6 +58,98 @@ export const IOS_APP_SCRIPT = `(function () {
 `;
 
 /**
+ * iPhone only, first of all scripts: no advertising or marketing trackers inside the app, so nobody is followed across
+ * other companies' apps and websites (App Store guideline 5.1.2). The website, the checkout outside the app and Android
+ * keep theirs: nothing changes in the theme or in Shopify.
+ *
+ *  1. Shopify's pixel manager starts with its own two entries only (the shop's visits and sales reports). The pixels of
+ *     Meta, Google, Omnisend, Brevo, Judge.me, UpPromote, wetracked.io and "Signaux" never start.
+ *  2. Scripts and requests to the trackers' own addresses are dropped (some apps load theirs without the manager).
+ *
+ * Lists by address, on purpose: anything not named here (payment, reviews, the shop's own server) is left alone.
+ * Their servers can still get orders from Shopify itself: that is set in Shopify, not here.
+ */
+const TRACKER_HOSTS =
+  '(^|[.])(facebook[.]net|googletagmanager[.]com|google-analytics[.]com|googleadservices[.]com|googlesyndication[.]com|doubleclick[.]net|merchant-center-analytics[.]goog|wetracked[.]io|omnisnippet1[.]com|omnisrc[.]com|omnisend[.]com|omnisendlink[.]com|soundestlink[.]com|pushowl[.]com|brevo[.]com|uppromote[.]com|secomapp[.]com|tiktok[.]com|clarity[.]ms|hotjar[.]com)$|^analytics[.]google[.]com$|^tracking[.]aws[.]judge[.]me$';
+// Part of a site that is needed otherwise: address + path.
+const TRACKER_PATHS =
+  '^([a-z0-9-]+[.])*facebook[.]com/(tr|privacy_sandbox)([/?]|$)|^(www[.])?google([.][a-z]{2,3}){1,2}/(pagead|ads|ccm)/|/pixel[.]wetracked[.]io/|^staff[.]mapetitecoree[.]com/api/mkt/';
+export const NO_TRACKERS_SCRIPT = `(function () {
+  if (window.__ksNoTrackers) return;
+  window.__ksNoTrackers = 1;
+  var HOSTS = new RegExp(${JSON.stringify(TRACKER_HOSTS)}, 'i'), PATHS = new RegExp(${JSON.stringify(TRACKER_PATHS)}, 'i');
+  function tracker(url) {
+    try {
+      var u = new URL(String(url && url.url || url), location.href);
+      return /^http/.test(u.protocol) && (HOSTS.test(u.hostname) || PATHS.test(u.hostname + u.pathname));
+    } catch (e) { return false; }
+  }
+
+  // 1. The pixel manager: Shopify's own entries only.
+  function own(config) {
+    if (config && Array.isArray(config.webPixelsConfigList)) {
+      config.webPixelsConfigList = config.webPixelsConfigList.filter(function (p) { return p && /^shopify-/.test(String(p.id)); });
+    }
+    return config;
+  }
+  function guard(m) {
+    var init = m && m.init;
+    if (typeof init !== 'function') return m;
+    m.init = function (config) { arguments[0] = own(config); return init.apply(this, arguments); };
+    return m;
+  }
+  // The manager publishes itself once, with defineProperty: guarded on the way in, before anything can start it.
+  var define = Object.defineProperty;
+  Object.defineProperty = function (target, name, d) {
+    if (target === window && name === 'webPixelsManager') {
+      try { if (d && d.value) d.value = guard(d.value); } catch (e) {}
+      Object.defineProperty = define;
+    }
+    return define.apply(Object, arguments);
+  };
+
+  // 2. Requests and scripts. The caller gets an empty answer or a load error, as with any blocked address.
+  var realFetch = window.fetch;
+  if (realFetch) window.fetch = function (input) {
+    return tracker(input) ? Promise.resolve(new Response(null, { status: 204 })) : realFetch.apply(this, arguments);
+  };
+  if (navigator.sendBeacon) {
+    var beacon = navigator.sendBeacon;
+    navigator.sendBeacon = function (url) { return tracker(url) ? true : beacon.apply(navigator, arguments); };
+  }
+  var open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url) {
+    this.__ksDropped = tracker(url);
+    return open.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.send = function () {
+    if (!this.__ksDropped) return send.apply(this, arguments);
+    var x = this;
+    setTimeout(function () { x.dispatchEvent(new Event('error')); x.dispatchEvent(new Event('loadend')); }, 0);
+  };
+  function failed(el) { setTimeout(function () { el.dispatchEvent(new Event('error')); }, 0); }
+  [window.HTMLScriptElement, window.HTMLImageElement, window.HTMLIFrameElement].forEach(function (C) {
+    var d = C && Object.getOwnPropertyDescriptor(C.prototype, 'src');
+    if (!d || !d.set) return;
+    Object.defineProperty(C.prototype, 'src', {
+      configurable: true, enumerable: d.enumerable, get: d.get,
+      set: function (v) { if (tracker(v)) failed(this); else d.set.call(this, v); },
+    });
+  });
+  var setAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function (name, value) {
+    if (/^src$/i.test(name) && /^(script|img|iframe)$/i.test(this.tagName) && tracker(value)) { failed(this); return; }
+    return setAttribute.apply(this, arguments);
+  };
+})();
+`;
+/** The same list for frames, asked by the WebView before it loads one. */
+export function isTrackerUrl(url: string) {
+  const m = /^https?:\/\/([^/?#:]+)[^/?#]*([^?#]*)/i.exec(url);
+  return !!m && (new RegExp(TRACKER_HOSTS, 'i').test(m[1]) || new RegExp(TRACKER_PATHS, 'i').test(m[1] + (m[2] || '/')));
+}
+
+/**
  * iPhone only, on every store page, before the theme's scripts: the wishlist without an account.
  *
  * The theme already keeps the list on the phone (localStorage "mpcWishlist") and adds it to the account at the first
