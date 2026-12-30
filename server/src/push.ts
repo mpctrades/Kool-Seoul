@@ -4,7 +4,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { LOCKS, pool, withLock } from './db';
 import { decide, isRestock, nextMorning, RESTOCK_GROUP_MINUTES, startOfLocalDay, STORE_NEWS, STORE_NEWS_EVERY_UPDATE, type SendKind } from './ground-rules';
 import { groupedRestockMessage } from './messages';
-import { NOT_SIGNED_IN, ORDER_KINDS } from './notification-centre';
+import { NOT_SIGNED_IN, ORDER_KINDS, VISIBLE_IN_CENTRE } from './notification-centre';
 import { DEFAULT_PREFS, DEFAULT_TIMEZONE, QUIET_HOURS } from './preferences';
 import { fetchStoreProduct, type Language } from './shopify';
 
@@ -168,6 +168,16 @@ export async function sendPending(log: FastifyBaseLogger) {
   await withLock(LOCKS.sendPending, () => sendPendingNow(log));
 }
 
+/** iPhones: the number on the app's icon, unread alerts in the notification centre (the app corrects it when opened). */
+async function badges(deviceIds: string[]) {
+  const { rows } = await pool.query<{ device_id: string; unread: number }>(
+    `SELECT n.device_id, least(count(*), 100)::int AS unread FROM notifications n JOIN devices d ON d.id = n.device_id
+     WHERE d.platform = 'ios' AND d.id = ANY($1) AND n.read_at IS NULL AND ${VISIBLE_IN_CENTRE} GROUP BY 1`,
+    [deviceIds],
+  );
+  return new Map(rows.map((r) => [r.device_id, r.unread]));
+}
+
 async function sendPendingNow(log: FastifyBaseLogger) {
   // Master switch (staff portal): nothing leaves; messages wait (commercial ones expire after 48 h).
   if (await sendingPaused()) return;
@@ -187,6 +197,7 @@ async function sendPendingNow(log: FastifyBaseLogger) {
   if (rows.length === 0) return;
   const toSend = await filterPending(rows);
   if (toSend.length === 0) return;
+  const unread = await badges([...new Set(toSend.map((r) => r.device_id))]);
   const messages: Outgoing[] = toSend.map((r) => ({
     notificationId: r.id,
     to: r.push_token!,
@@ -198,13 +209,15 @@ async function sendPendingNow(log: FastifyBaseLogger) {
     channelId: ANDROID_CHANNEL,
     // Delivered at once even when the phone is locked and idle (Android "normal" priority can wait for Doze).
     priority: 'high',
+    // iPhone only: Android messages stay as they were.
+    ...(unread.has(r.device_id) && { badge: unread.get(r.device_id) }),
     // Product picture, shown expanded. Android only for now: iOS needs a Notification Service Extension.
     ...(r.image && { richContent: { image: r.image } }),
   }));
 
   for (const chunk of expo.chunkPushNotifications(messages) as typeof messages[]) {
     if (dryRun) {
-      for (const m of chunk) log.info({ to: m.to, title: m.title, body: m.body, image: m.richContent?.image }, 'Push (dry run)');
+      for (const m of chunk) log.info({ to: m.to, title: m.title, body: m.body, image: m.richContent?.image, badge: m.badge }, 'Push (dry run)');
       await pool.query(`UPDATE notifications SET status = 'sent', sent_at = now() WHERE id = ANY($1)`, [
         chunk.map((m) => m.notificationId),
       ]);

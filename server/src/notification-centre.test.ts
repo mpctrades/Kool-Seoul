@@ -232,6 +232,37 @@ describe('notification centre', { skip: !TEST_DB ? 'TEST_DATABASE_URL not set' :
     assert.equal((await pushed(signedOut)).status, 'skipped', 'signed out');
   });
 
+  test("iPhone: the push carries the unread number for the app's icon; Android messages stay as before", async () => {
+    for (const platform of ['ios', 'android']) {
+      const phone = await newPhone(ACCOUNT_A);
+      await allowPush(phone);
+      await pool.query('UPDATE devices SET platform = $2 WHERE install_id = $1', [phone, platform]);
+      await orderFromPhone(phone, ACCOUNT_A);
+      await orderFromPhone(phone, ACCOUNT_A);
+      const unread = (await centre(phone)).filter((n) => !n.readAt).length;
+      const badges: unknown[] = [];
+      const log = { info: (m: { to?: string; badge?: number }) => m.to?.includes(phone) && badges.push(m.badge), warn() {}, error() {} };
+      await sendPending(log as unknown as Parameters<typeof sendPending>[0]);
+      assert.ok(badges.length >= 2 && unread >= 2);
+      assert.ok(badges.every((b) => b === (platform === 'ios' ? unread : undefined)), `${platform}: ${badges}`);
+    }
+  });
+
+  test('iPhone: "New arrivals & deals" is off until the customer turns it on, and a choice is kept', async () => {
+    const register = (install: string, platform: string) =>
+      app.inject({ method: 'PUT', url: '/api/device', headers: { 'x-install-id': install }, payload: { platform, language: 'en', timezone: 'Asia/Seoul', customer: null } });
+    const stored = async (install: string) => (await pool.query('SELECT alert_prefs FROM devices WHERE install_id = $1', [install])).rows[0].alert_prefs;
+    const [iphone, android] = [crypto.randomUUID(), crypto.randomUUID()];
+    installs.push(iphone, android);
+    await register(iphone, 'ios');
+    await register(android, 'android');
+    assert.deepEqual(await stored(iphone), { promotions: false });
+    assert.deepEqual(await stored(android), {});
+    await app.inject({ method: 'PUT', url: '/api/preferences', headers: { 'x-install-id': iphone }, payload: { promotions: true } });
+    await register(iphone, 'ios');
+    assert.equal((await stored(iphone)).promotions, true);
+  });
+
   test('order pushes: an app just launched waits to know who is signed in', async () => {
     const phone = await newPhone(ACCOUNT_A);
     const alert = await orderFromPhone(phone, ACCOUNT_A);

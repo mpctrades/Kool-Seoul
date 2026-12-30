@@ -168,6 +168,14 @@ export async function apiRoutes(app: FastifyInstance) {
            timezone = COALESCE($6, devices.timezone), country = COALESCE($7, devices.country), updated_at = now()`,
         [id, platform, language, pushToken ?? null, pushToken !== undefined, timezone, req.body.country?.toUpperCase() ?? null],
       );
+      // Apple: promotional pushes only for customers who said yes. An iPhone that never chose has "New arrivals & deals"
+      // off, whatever PROMOTIONS_DEFAULT says. Android is not touched.
+      if (platform === 'ios') {
+        await pool.query(
+          `UPDATE devices SET alert_prefs = '{"promotions": false}'::jsonb || alert_prefs WHERE install_id = $1 AND NOT alert_prefs ? 'promotions'`,
+          [id],
+        );
+      }
       // One phone, one row with its token: an older install id of the same phone (reinstall, lost
       // storage) must not get every push a second time.
       if (pushToken) {
