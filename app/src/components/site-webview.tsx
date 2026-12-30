@@ -14,11 +14,12 @@ import { useOnline } from '@/hooks/use-online';
 import { usePageSkeleton } from '@/hooks/use-page-skeleton';
 import { noteSignedIn } from '@/lib/account';
 import { noteCart, noteCustomerLink, noteWishlist } from '@/lib/push-server';
-import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, isTrackerUrl, parsePageMessage, GUEST_WISHLIST_SCRIPT, IOS_APP_SCRIPT, NO_TRACKERS_SCRIPT, SUB_PAGE_SCRIPT } from '@/lib/app-mode';
+import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, isTrackerUrl, parsePageMessage, GUEST_WISHLIST_SCRIPT, IOS_APP_SCRIPT, NO_TRACKERS_SCRIPT, PHOTO_ALLOWED_SCRIPT, PHOTO_ASK_SCRIPT, SUB_PAGE_SCRIPT } from '@/lib/app-mode';
 import { checkoutLinkFor, noteCartReport } from '@/lib/cart';
 import { t } from '@/lib/i18n';
 import { decideLink, payingAfter } from '@/lib/links';
 import { noteWishlistSize } from '@/lib/notifications';
+import { askPhotoSearch } from '@/lib/photo-consent';
 import { isSiteUrl, isWebUrl, pageKey, productHandleOf, siteUrl, startUrl } from '@/lib/site';
 import { noteBagAnswer, noteWishlistMissing, noteWishlistReport, registerWishlistPage } from '@/lib/wishlist';
 
@@ -56,7 +57,7 @@ type Props = {
  */
 export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWebView({ path, backToPathFirst = false, onCanGoBackChange, onTitleChange, subPage = false, onPageChange, firstPageScript }, ref) {
   const webviewRef = useRef<WebView>(null);
-  const pageScript = Platform.OS === 'ios' ? NO_TRACKERS_SCRIPT + IOS_APP_SCRIPT + GUEST_WISHLIST_SCRIPT + APP_MODE_SCRIPT : subPage ? SUB_PAGE_SCRIPT + APP_MODE_SCRIPT : APP_MODE_SCRIPT;
+  const pageScript = Platform.OS === 'ios' ? NO_TRACKERS_SCRIPT + IOS_APP_SCRIPT + GUEST_WISHLIST_SCRIPT + PHOTO_ASK_SCRIPT + APP_MODE_SCRIPT : subPage ? SUB_PAGE_SCRIPT + APP_MODE_SCRIPT : APP_MODE_SCRIPT;
   const firstScriptSent = useRef(false);
   const navigation = useNavigation();
   const online = useOnline();
@@ -295,6 +296,9 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
         break;
       case 'wishlistMissing':
         noteWishlistMissing((js) => webviewRef.current?.injectJavaScript(js));
+        break;
+      case 'photoAsk':
+        if (Platform.OS === 'ios') askPhotoSearch(() => webviewRef.current?.injectJavaScript(PHOTO_ALLOWED_SCRIPT));
         break;
       case 'bag':
         noteBagAnswer(msg.token, msg.added);

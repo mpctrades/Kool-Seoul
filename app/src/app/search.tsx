@@ -8,6 +8,7 @@ import { Brand } from '@/constants/brand';
 import { BRANDS } from '@/constants/shop-menu';
 import { language, t } from '@/lib/i18n';
 import { openSitePage } from '@/lib/navigation';
+import { askPhotoSearch } from '@/lib/photo-consent';
 import { addRecentSearch, clearRecentSearches, recentSearches } from '@/lib/recent-searches';
 
 /** Search: iPhone only (Android uses the website's search page). The results are the website's page. */
@@ -51,7 +52,7 @@ function SearchScreen() {
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <Pressable
-          onPress={() => router.push({ pathname: '/web', params: { path: '/search', title: t('search.photo'), open: 'photo' } })}
+          onPress={() => askPhotoSearch(() => router.push({ pathname: '/web', params: { path: '/search', title: t('search.photo'), open: 'photo' } }))}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
           accessibilityRole="button"
         >

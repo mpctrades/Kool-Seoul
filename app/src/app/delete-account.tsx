@@ -15,6 +15,7 @@ import { forgetFollows } from '@/lib/kpop';
 import { openSitePage } from '@/lib/navigation';
 import { forgetOrders } from '@/lib/orders';
 import { deleteServerData } from '@/lib/push-server';
+import { forgetPhotoConsent } from '@/lib/photo-consent';
 import { clearRecentSearches } from '@/lib/recent-searches';
 import { clearWishlist } from '@/lib/wishlist';
 
@@ -74,6 +75,7 @@ function DeleteAccountScreen() {
       forgetOrders();
       forgetFollows();
       clearRecentSearches();
+      forgetPhotoConsent();
       setApp('done');
     } catch {
       setApp('failed');

@@ -240,6 +240,39 @@ export const PHOTO_SEARCH_SCRIPT = `(function () {
 true;`;
 
 /**
+ * iPhone only, on every store page: the site's photo search waits for the customer's yes (lib/photo-consent.ts). Its
+ * camera button asks the app first ('photoAsk'); PHOTO_ALLOWED_SCRIPT is the app's yes, for this page. A photo sent
+ * any other way is stopped too, should the site's button change one day.
+ */
+export const PHOTO_ASK_SCRIPT = `(function () {
+  if (window.__ksPhotoAsk) return;
+  window.__ksPhotoAsk = 1;
+  var ok = false, button = null;
+  function ask() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'photoAsk' })); }
+  window.__ksPhotoOk = function () {
+    ok = true;
+    var b = button;
+    button = null;
+    if (b) b.click();
+  };
+  document.addEventListener('click', function (e) {
+    var b = !ok && e.target && e.target.closest && e.target.closest('.ks-sp-acts .ks-sp-b:last-child');
+    if (!b) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    button = b;
+    ask();
+  }, true);
+  var realFetch = window.fetch;
+  if (realFetch) window.fetch = function (input) {
+    if (!ok && /[/]api[/]visual-search/.test(String(input && input.url || input))) { ask(); return Promise.reject(new Error('photo search not allowed yet')); }
+    return realFetch.apply(this, arguments);
+  };
+})();
+`;
+export const PHOTO_ALLOWED_SCRIPT = `window.__ksPhotoOk && window.__ksPhotoOk(); true;`;
+
+/**
  * Messages the page script below sends to the app (window.ReactNativeWebView.postMessage).
  * Kept next to the script that sends them; parsePageMessage() checks each one's shape.
  */
@@ -254,6 +287,8 @@ export type PageMessage =
   | { type: 'wishlist'; handles: string[] }
   /** iPhone: the website's storage has no wishlist at all (new, or cleared by iOS). */
   | { type: 'wishlistMissing' }
+  /** iPhone: the customer tapped the site's photo search (PHOTO_ASK_SCRIPT). */
+  | { type: 'photoAsk' }
   /** iPhone, answer to bagScript(): the variants that went into the bag. */
   | { type: 'bag'; token: number; added: number[] }
   /** Signed customer identity from the theme (snippet ks-app-customer-link), for order alerts. */
@@ -295,6 +330,8 @@ export function parsePageMessage(data: string): PageMessage | null {
       return Array.isArray(m.handles) ? { type: 'wishlist', handles: m.handles.filter((h: unknown): h is string => typeof h === 'string').slice(0, 500) } : null;
     case 'wishlistMissing':
       return { type: 'wishlistMissing' };
+    case 'photoAsk':
+      return { type: 'photoAsk' };
     case 'bag':
       return typeof m.token === 'number' && Array.isArray(m.added) ? { type: 'bag', token: m.token, added: m.added.filter((v): v is number => typeof v === 'number') } : null;
     case 'back':

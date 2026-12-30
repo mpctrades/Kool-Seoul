@@ -37,7 +37,8 @@ Push tests: https://expo.dev/notifications, with the phone's push token.
 | **Permission refused** | | |
 | 20 | "Not now" on the explain screen | Product or artist stays saved |
 | 21 | Refuse Apple's question | Everything works; "Turn on" leads to iPhone Settings |
-| 22 | Photo search, refuse the camera | No crash; a picture can still be chosen |
+| 22 | First photo search | The app says the photo goes to Anthropic, an AI company. Cancel: nothing opens. Continue: the photo choice opens, and the question does not come back |
+| 22b | Photo search, refuse the camera | No crash; a picture can still be chosen |
 | **Large text and small iPhone** | | |
 | 23 | Settings → Accessibility → largest text: all tabs, Alert settings, an artist, Delete my account | Nothing cut off; every button can be tapped |
 | 24 | The same screens on an iPhone SE | Same |
