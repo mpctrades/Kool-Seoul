@@ -64,7 +64,12 @@ function DeleteAccountScreen() {
             {t('delete.accountTitle')}
           </Text>
           <Text style={styles.text}>{t('delete.accountText')}</Text>
-          <Text style={styles.text}>{t('delete.accountHow')}</Text>
+          {([t('delete.step1'), t('delete.step2'), t('delete.step3')] as const).map((step, i) => (
+            <View key={i} style={styles.step} accessible>
+              <Text style={styles.stepNumber}>{i + 1}</Text>
+              <Text style={[styles.text, { flex: 1 }]}>{step}</Text>
+            </View>
+          ))}
           <Pressable onPress={askAccount} style={({ pressed }) => [styles.button, pressed && { opacity: 0.8 }]} accessibilityRole="button">
             <Text style={styles.buttonText}>{t('delete.accountButton')}</Text>
           </Pressable>
@@ -106,6 +111,8 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 16 },
   card: { gap: 12, padding: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: Brand.border },
   title: { fontSize: 18, fontWeight: '700', color: Brand.ink },
+  step: { flexDirection: 'row', gap: 10 },
+  stepNumber: { fontSize: 15, lineHeight: 22, fontWeight: '700', color: Brand.pink },
   text: { fontSize: 15, lineHeight: 22, color: Brand.muted },
   button: { minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 999, backgroundColor: Brand.pink },
   buttonText: { fontSize: 16, fontWeight: '700', color: Brand.white, textAlign: 'center' },

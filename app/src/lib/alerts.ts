@@ -8,6 +8,7 @@
  * count are cleared at once, and the list is loaded again once the server knows the new account.
  */
 import { File, Paths } from 'expo-file-system';
+import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
 
@@ -115,9 +116,22 @@ export function useAlerts() {
   return { items, status };
 }
 
+const unreadCount = () => (snapshot() ?? []).filter((n) => !n.readAt).length;
+
 /** Unread alerts among those shown (the bell's number). */
 export function useUnreadCount() {
-  return useSyncExternalStore(subscribe, () => (snapshot() ?? []).filter((n) => !n.readAt).length);
+  return useSyncExternalStore(subscribe, unreadCount);
+}
+
+// iPhone: the same number on the app's icon. Not while a list is loading: the push that opened the app already set it.
+if (Platform.OS === 'ios') {
+  let onIcon = -1;
+  subscribe(() => {
+    const count = unreadCount();
+    if (state.items === null || state.status === 'loading' || count === onIcon) return;
+    onIcon = count;
+    void Notifications.setBadgeCountAsync(count).catch(() => {});
+  });
 }
 
 // ---- Loading -------------------------------------------------------------------------------------------------

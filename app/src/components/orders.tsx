@@ -8,7 +8,30 @@ import { t } from '@/lib/i18n';
 import { useOrderAccount, type OrderStep } from '@/lib/orders';
 
 /** iPhone only, on top of the Account tab: opens the app's order tracking. */
-export function MyOrdersBar() {
+/** iPhone, above the website's account page: order tracking, help, and deleting the account (Apple: easy to find). */
+export function AccountBar() {
+  return (
+    <View>
+      <MyOrdersBar />
+      <View style={styles.links}>
+        <AccountLink text={t('help.title')} onPress={() => router.push('/help')} />
+        <AccountLink text={t('shop.deleteAccount')} onPress={() => router.push('/delete-account')} />
+      </View>
+    </View>
+  );
+}
+
+function AccountLink({ text, onPress }: { text: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.link, pressed && { opacity: 0.6 }]} accessibilityRole="link">
+      <Text style={styles.linkText} maxFontSizeMultiplier={1.6}>
+        {text}
+      </Text>
+    </Pressable>
+  );
+}
+
+function MyOrdersBar() {
   return (
     <Pressable onPress={() => router.push('/orders')} style={({ pressed }) => [styles.bar, pressed && { opacity: 0.7 }]} accessibilityRole="link">
       <Ionicons name="cube-outline" size={20} color={Brand.pink} />
@@ -98,6 +121,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Brand.border,
   },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.border },
+  link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  linkText: { fontSize: 14, fontWeight: '600', color: Brand.muted },
   barText: { flex: 1, fontSize: 15, fontWeight: '700', color: Brand.ink },
   picture: { borderRadius: 12, backgroundColor: Brand.pinkBg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   image: { width: '100%', height: '100%' },
