@@ -12,14 +12,18 @@ The iPhone version of [`play-console-checklist.md`](play-console-checklist.md). 
 | Bundle ID registered, app created in App Store Connect | Sophea | **To do / confirm** |
 | Native features for guideline 4.2 (section 5) | iOS dev | Built, server and K-pop live |
 | Order alerts and My orders only for the order's account | Server | **Live** since 30 Dec |
-| Second server update: concert calendar, no late or false alerts, promotions off by default on iPhone, icon badge | Server | In the code (branch `ios`), **waits for a "yes"** |
+| Second server update: concert calendar, no late or false alerts, promotions off by default on iPhone, icon badge | Server | **Live** since 30 Dec |
+| Third server update: release dates, concert alerts off, pictures in alerts, automatic deletion (stays off) | Server | In the code (branch `ios`), **waits for a "yes"** |
+| Automatic account deletion | Sophea | Built and tested without a real customer. Needs the scope `write_customer_data_erasure`, then a test account |
 | Privacy and delete-account pages | Sophea | Text ready, **to publish** (the live ones name Android only) |
-| **Ad pixels off inside the app** (section 3) | Shopify / theme | **To do before the privacy answers** |
+| Ad trackers off inside the iPhone app ([`trackers.md`](trackers.md)) | iOS dev | Done, in the app only |
+| **Check "data sharing"** in Shopify's Meta and Google apps | Sophea | **To do before the privacy answers** |
 | Push key (APNs) | Sophea signs in | To do, at the first EAS build |
 | Universal links (section 2) | Shopify | To do; nothing breaks without them |
 | Listing, privacy answers, review notes | iOS dev | Done: [`app-store-listing.md`](app-store-listing.md) |
 | Reviewer mailbox, test order | Sophea | To do |
-| TestFlight, tests on a real iPhone, screenshots | Both | To do |
+| Screenshots, two sizes | iOS dev | Done, no customer data |
+| TestFlight, tests on a real iPhone | Both | To do |
 
 ## 1. Accounts and keys
 
@@ -86,20 +90,15 @@ reinstall the app to test.
 The live page (17 Dec) describes the alert server but names Android only. The new text is in `privacy-policy-app.md`,
 and `delete-account-page.md` is corrected too (it said the server keeps nothing). Publish both after the server deploy.
 
-### Tracking permission: decide first
+### Tracking permission: not needed
 
-Apple: if tracking happens in a web view inside the app, the App Tracking Transparency (ATT) prompt **is** needed, and
-the web view "should be treated the same way as native functionality in your app"
-(https://developer.apple.com/app-store/user-privacy-and-data-use/). The shop pages run advertising pixels (Meta,
-Google, wetracked.io, UpPromote: see `data-safety.md`), so "no ad SDK in the app" is not enough. Two ways:
+Apple: tracking in a web view inside the app counts as the app's own tracking
+(https://developer.apple.com/app-store/user-privacy-and-data-use/). The iPhone app blocks the advertising trackers of the
+shop pages ([`trackers.md`](trackers.md)), so there is no permission question (ATT).
 
-- **A. No ad pixels in the app** (simplest for customers): the pixels do not run when the page is in the app
-  (`window.KS_APP`, or user agent `KoolSeoulApp`). No prompt, nothing to declare as tracking. It needs changes to the
-  pixels in Shopify; the app cannot guarantee it alone. Ad results for app visits are lost.
-- **B. Ask permission**: add `expo-tracking-transparency`, ask before any pixel runs, and keep the pixels off for
-  everyone who refuses. It still needs the same switch on the website.
-
-The app has no ATT prompt today.
+One check is left, in Shopify admin: the settings of "Facebook & Instagram" and "Google & YouTube" → data sharing. They
+can send orders to Meta and Google from Shopify's servers, and the app cannot stop that. If it is on, either turn it off
+(it also changes the website's ad results) or do not answer "No" to tracking.
 
 ### Privacy "nutrition labels" (App Privacy)
 
@@ -121,8 +120,10 @@ must not have to email, call or "go through other support flows". Our form is a 
 probably passes, but a reviewer may call it a support flow.
 
 - **Must do now**: staff answer every request (tag `account-deletion`): Customers → Erase personal data, then an email.
-- **Safer, to build if wanted**: the app asks our server, which checks the signed-in customer and calls
-  `customerRequestDataErasure` in Shopify. No form, no staff. It needs the scope `write_customer_data_erasure`.
+- **Built, off for now**: the app asks for a new sign-in and a last confirmation, then our server asks Shopify to erase the
+  customer (`customerRequestDataErasure`, done after 5 days; orders stay without personal data). To turn it on: add the
+  scope `write_customer_data_erasure` to our Shopify app, test with a test account, set `ACCOUNT_ERASURE=1`. The app then
+  shows it by itself, without a new version.
 
 ### Permissions the app asks for
 

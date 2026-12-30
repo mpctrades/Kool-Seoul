@@ -14,13 +14,21 @@ The app opens this page from **Shop tab → More → Delete my account** (and th
 
 **Kool Seoul app**: uninstalling the app erases what it kept on your phone. Our alerts server keeps your wishlist,
 followed artists, alerts, alert settings and the orders paid in the app, to send your alerts. On iPhone, delete it at once in
-**Shop tab → More → Delete my account → Delete app data**. On Android, ask at **contact@koolseoul.com**. Without a
+**Account tab → Delete my account → Delete app data**. On Android, ask at **contact@koolseoul.com**. Without a
 request, it is deleted 12 months after the app was last opened.
 
 **Shop customer account**: to delete your account (name, email, addresses, wishlist, order history), fill in
 the form below, or email **contact@koolseoul.com** from your account's email address with the subject
 "Account deletion". We confirm the deletion within 30 days. Invoices are kept for the period the law
 requires, then deleted.
+
+---
+
+**Not part of the page. When automatic deletion is on** (`ACCOUNT_ERASURE=1`), add this above the form:
+
+> **On iPhone**, you can delete your account in the app, without this form: Account tab → Delete my account. You sign in
+> again with a code sent by email, then confirm. Your name, email, phone and addresses are erased about 5 days later. Past
+> orders stay without them, because the law requires us to keep our accounts.
 
 ---
 

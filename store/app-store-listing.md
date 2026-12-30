@@ -38,10 +38,10 @@ SHOP THE WHOLE STORE
 Browse by category, brand or skin concern, or search by name. Prices are in US dollars, and you pay on our secure checkout.
 
 A WISHLIST THAT TELLS YOU
-Sign in and save products with the heart. The Wishlist tab shows today's price and what is sold out. Turn on alerts and we tell you when a saved product is back in stock or its price drops. You choose the alerts for each product.
+Save products with the heart, no account needed. The Wishlist tab shows today's price and what is sold out, and you can add everything in stock to your cart in one tap. Sign in and your list joins the one in your account. Turn on alerts and we tell you when a saved product is back in stock or its price drops. You choose the alerts for each product.
 
 FOLLOW YOUR K-POP ARTISTS
-Find your artists in the K-pop tab and follow them with one tap. Each artist's page shows pre-orders, new items and lightsticks. Choose which alerts you want for each artist.
+Find your artists in the K-pop tab and follow them with one tap. Each artist's page shows pre-orders, new items and lightsticks. Choose which alerts you want for each artist, and see the dates of their upcoming concerts.
 
 KNOW WHERE YOUR ORDER IS
 Pay in the app while signed in, and My orders shows each step, from confirmed to delivered, with a link to follow your parcel.
@@ -52,15 +52,16 @@ Every alert stays in the notification centre. Turn each type on or off. At night
 HELP
 Write to us on Telegram or by email, with your order number already filled in.
 
-You can shop without an account. You need one for the wishlist and order tracking. You can ask us to delete your account at any time from the Account tab.
+You can shop and save products without an account. You need one for order tracking. You can delete your account at any time from the Account tab.
 
 Available in English and Japanese.
 
 Questions? contact@koolseoul.com
 ```
 
-Left out on purpose: concerts (until the calendar fix is live on the server), pre-order countdown (no product has a
-closing date yet), Apple Pay and PayPal (until tested on a real iPhone).
+Left out on purpose: concert **alerts** (off in version 1; only the list of dates is shown), the days left before a
+release (needs the next server update), "last day of a pre-order" (no product has a closing date), Apple Pay and PayPal
+(until tested on a real iPhone).
 
 **What's New**: not asked for on the first version.
 
@@ -83,9 +84,10 @@ Read each question as App Store Connect words it. Do not lower the rating by han
 
 Data the shop's pages collect inside the app counts as collected by the app. Facts: `data-safety.md` and the code.
 
-**Decide first: the advertising pixels.** The shop pages load Meta, Google, wetracked.io and UpPromote. While they run in
-the app, the honest answer is "**Yes, used to track you**", and Apple then requires its tracking question (ATT), which
-the app does not have. The table is for **pixels switched off in the app** (the plan). Do not submit it before they are off.
+**Advertising trackers are off in the iPhone app** (list and tests: `trackers.md`). So the answer to "used to track you" is
+**No**, and the app needs no tracking question (ATT). **Check one thing before sending these answers**: in Shopify, the
+"Facebook & Instagram" and "Google & YouTube" apps can send orders to Meta and Google straight from Shopify's servers. The
+app cannot stop that. While it is on for orders made in the app, "No" is not true.
 
 | Data type | Linked to the person | Used for |
 |---|---|---|
@@ -99,7 +101,7 @@ the app does not have. The table is for **pixels switched off in the app** (the 
 | Device ID | Yes | App Functionality (push address, install number), Analytics (visitor number) |
 | Product Interaction | Yes | App Functionality, Analytics |
 
-- **Tracking**: No, only once the ad pixels are off.
+- **Tracking**: No, after the Shopify check above.
 - **Not collected**: precise or coarse location, contacts, health, browsing outside the shop, crash data (the app has no
   crash tool; Apple's own reports do not count).
 - App SDKs: Expo (push goes through Expo's service, then Apple), WebView, NetInfo. OneSignal and Firebase are **not** in
@@ -113,8 +115,8 @@ Replace the parts in [brackets]. Send only after the steps in `app-store-checkli
 Kool Seoul is a K-beauty and K-pop store that ships physical goods from Seoul. Payment is on our Shopify checkout, so in-app purchase does not apply (3.1.3(e)).
 
 Native features, beyond the store pages:
-- Wishlist tab: saved products with current price and stock. Alerts for back in stock and price drops, set for each product under its page.
-- K-pop tab: follow artists; each artist has a page with pre-orders, new items and lightsticks, and its own alert settings.
+- Wishlist tab: works without an account; current price and stock, filters, add all to cart. It joins the account's list at sign-in. Alerts for back in stock and price drops, set for each product under its page.
+- K-pop tab: follow artists; each artist has a page with pre-orders, new items and lightsticks, its own alert settings, and a list of upcoming concerts (information only, no tickets sold).
 - Notification centre (bell on Home and Wishlist) and alert settings, with quiet hours.
 - My orders (Account tab): tracking for orders paid in the app.
 - Search, Help and offline screens.
@@ -124,15 +126,26 @@ Our shop signs customers in with a one-time code sent by email; there is no pass
 Email: [review mailbox address]
 To read the code, open [mailbox web address] and sign in with the same address and this password: [mailbox password]
 Steps: Account tab > Sign in > enter the email > open the mailbox > type the 6-digit code.
-The account already has saved products, followed artists and an order. K-pop, search, the shop and the cart work without signing in.
+The account already has saved products, followed artists and an order. The wishlist, K-pop, search, the shop and the cart work without signing in.
 
 NOTIFICATIONS
 The app asks only after a screen that explains alerts, when a first product is saved or a first artist is followed. The app works fully if refused. News and deals are off by default (4.5.4).
+
+PRIVACY
+The advertising trackers of our website are blocked in the app, so it does not ask for tracking permission.
 
 ACCOUNT DELETION (5.1.1(v))
 Account tab > Delete my account (also Shop > More). The deletion form opens in the app. The account is deleted within 30 days at most and we confirm by email. "Delete app data" on the same screen erases the app's data on our server at once.
 
 Contact: [name, phone, email]
+```
+
+**When automatic deletion is on** (`ACCOUNT_ERASURE=1` on the live server, tested with a test account), replace the
+ACCOUNT DELETION part with:
+
+```
+ACCOUNT DELETION (5.1.1(v))
+Account tab > Delete my account (also Shop > More). For safety, the app signs you out and asks for a new sign-in with an emailed code, then a last confirmation. The account is erased about 5 days later, with no form and no contact with our team. Past orders stay without personal data, for our legal accounts. Please do this last: it removes the test account.
 ```
 
 ## Reviewer access

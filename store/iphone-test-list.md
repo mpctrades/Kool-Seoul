@@ -10,6 +10,7 @@ Push tests: https://expo.dev/notifications, with the phone's push token.
 | 2 | Same, with the app in the background | Open that product |
 | 3 | Same, with the app open | Show a banner; tapping it opens the product |
 | 4 | Data `{"path":"app:/wishlist"}`, then `{"url":"/cart"}` | Open the Wishlist tab, then the Cart tab |
+| 4b | Real alert with a product picture, app closed | The picture shows (cannot be checked on a simulator) |
 | 5 | Receive 2 alerts, look at the app icon, then "Mark all as read" | Icon shows the number, then nothing |
 | **Payment** (real, low price, then refund) | | |
 | 6 | Pay with **Apple Pay** in the app | Order confirmed; the cart is empty |
@@ -18,14 +19,16 @@ Push tests: https://expo.dev/notifications, with the phone's push token.
 | 9 | Pay by card with a bank check (3-D Secure) | Bank page opens and comes back |
 | 10 | Account → My orders, after a few minutes | The order shows; its page opens from the push |
 | **Wishlist** | | |
-| 11 | Signed out, tap the heart on a product | The shop asks to sign in (guests cannot save today) |
-| 12 | Sign in with the email code, tap the heart | Product is in the Wishlist tab with its price |
+| 11 | Signed out, save 3 products (one also saved in the account) | They are in the Wishlist tab, no sign-in asked |
+| 12 | Sign in with the email code | The list has the phone's and the account's products, each once |
+| 12b | Filters, then "Add all to cart" | Right products in each filter; the cart has each product once |
 | 13 | Sign out, sign in with another account | The first account's wishlist and orders are not shown |
 | 14 | Switch "back in stock" on and off under a product, reopen it | The choice is kept |
 | **K-pop** | | |
 | 15 | Search an artist, follow, close and reopen the app | Still followed |
 | 16 | Artist page: change the alert switches, reopen | Choices are kept |
-| 17 | No concerts for your artists | No concert section, no empty title |
+| 17 | No concerts for your artists | No concert section, no empty title, no concert alert switch |
+| 17b | Pre-order with a release date (after the next server update) | Same number of days as the badge on the website |
 | **No internet** | | |
 | 18 | First launch in airplane mode | Offline screen, no crash |
 | 19 | Airplane mode after using the app: Wishlist, K-pop, Notifications | Last content shows; back online it reloads |
@@ -39,5 +42,6 @@ Push tests: https://expo.dev/notifications, with the phone's push token.
 | 25 | iPhone in Japanese | Tabs and pages in Japanese |
 | **Account** | | |
 | 26 | Account tab → Delete my account | 3 steps, 30 days, then the form opens in the app |
+| 26b | Same, once automatic deletion is on. **Test account only** | New sign-in asked; another account is refused; "erased in about 5 days" |
 | 27 | "Delete app data", then open Notifications and My orders | Both are empty |
 | 28 | Use the app one day | No crash (TestFlight → Crashes is empty) |
