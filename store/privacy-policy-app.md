@@ -61,6 +61,7 @@ flags it or the law requires it. We keep the words found, without your name or e
 - The selfie, first name and answers are sent to Anthropic, the same AI company, to describe your skin and choose products. We do
   not keep the selfie. Anthropic deletes what it receives within 30 days, with the same exceptions as above.
 - We keep your email, first name, answers and results on our server until you ask us to delete them. Emails are sent by Brevo.
+- Only if you tick the newsletter box, your email, first name and skin results are also saved in our Brevo contact list.
 - It is beauty advice, not a medical diagnosis.
 - You can choose "Questions only", without a selfie.
 
