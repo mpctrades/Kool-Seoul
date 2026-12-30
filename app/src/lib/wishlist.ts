@@ -9,6 +9,9 @@
  * page that is open in one of the tabs (all WebViews of the app share it). Until a report comes back without the
  * product, it stays "pending": a report that still has it gets it removed again, and it is not shown meanwhile.
  *
+ * No account is needed (GUEST_WISHLIST_SCRIPT, lib/app-mode.ts): a guest's list lives on the phone the same way, and the
+ * theme adds it to the account at sign-in.
+ *
  * Product details (title, brand, picture, price, stock) come from the shop's public product JSON, in the phone's
  * language and the shop's currency.
  */
@@ -16,6 +19,7 @@ import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 
 import { SITE_HOST } from '@/constants/brand';
+import { bagScript } from '@/lib/app-mode';
 import { language } from '@/lib/i18n';
 import { forgetAlertsOf } from '@/lib/product-alerts';
 import { noteWishlist } from '@/lib/push-server';
@@ -151,8 +155,8 @@ export function removeFromWishlist(handle: string) {
 
 /**
  * Saves the product of the page shown, through `run` (a script in that page): the page's own heart is tapped, so the
- * website's rules apply (it asks guests to sign in, and keeps the account's list up to date). The page then reports
- * the new list. Nothing is saved when the shopper does not sign in.
+ * website's rules apply (it keeps the account's list up to date; a guest's stays on the phone). The page then reports
+ * the new list.
  */
 export function saveOnPage(handle: string, run: (js: string) => void) {
   // Removed a moment ago and not yet confirmed: simply keep it.
@@ -171,6 +175,50 @@ export function saveOnPage(handle: string, run: (js: string) => void) {
 })(); true;`);
 }
 
+/**
+ * The website's storage has no wishlist at all: new, or cleared by iOS (it does that to websites left unused). The copy
+ * kept by the app goes back, for a guest; signed in, the theme gets the list from the account.
+ */
+export function noteWishlistMissing(run: (js: string) => void) {
+  if (!shown.length) return;
+  run(`(function () {
+  function put() {
+    try {
+      if ((window.MPCWL && window.MPCWL.ks) || localStorage.getItem(${JSON.stringify(WL_KEY)}) !== null) return;
+      localStorage.setItem(${JSON.stringify(WL_KEY)}, JSON.stringify(${JSON.stringify(shown)}.map(function (h) { return { h: h, t: Date.now(), b: 1 }; })));
+      window.dispatchEvent(new StorageEvent('storage', { key: ${JSON.stringify(WL_KEY)} }));
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', put); else put();
+})(); true;`);
+}
+
+// ---- Add to bag ---------------------------------------------------------------------------------------------
+const BAG_ANSWER_MS = 20_000;
+const bagWaiting = new Map<number, (added: number[]) => void>();
+let bagToken = 0;
+
+/** Puts one of each variant in the bag through an open store page. Answers the variants added; null: no answer. */
+export function addToBag(variants: number[]): Promise<number[] | null> {
+  const page = [...pages].find((p) => onSite(p.url()));
+  if (!page || !variants.length) return Promise.resolve(null);
+  const token = ++bagToken;
+  return new Promise((resolve) => {
+    const finish = (added: number[] | null) => {
+      clearTimeout(late);
+      bagWaiting.delete(token);
+      resolve(added);
+    };
+    const late = setTimeout(() => finish(null), BAG_ANSWER_MS);
+    bagWaiting.set(token, finish);
+    page.run(bagScript(token, variants));
+  });
+}
+
+export function noteBagAnswer(token: number, added: number[]) {
+  bagWaiting.get(token)?.(added);
+}
+
 // ---- Product details ----------------------------------------------------------------------------------------
 export type WishlistProduct = {
   handle: string;
@@ -183,7 +231,16 @@ export type WishlistProduct = {
   /** Some variants cost more: "from" before the price. */
   priceVaries: boolean;
   available: boolean;
+  /** What "Add" puts in the bag; null when there are versions to choose from. (Missing in copies saved before.) */
+  variantId?: number | null;
+  /** When it was seen in stock again after being sold out: "Back in stock" for a week, as on the website. */
+  backAt?: number;
 };
+
+const BACK_FOR_MS = 7 * 86400_000;
+export function isBackInStock(p: WishlistProduct, now = Date.now()) {
+  return p.available && p.backAt !== undefined && now - p.backAt < BACK_FOR_MS;
+}
 
 export type ProductResult = WishlistProduct | 'gone';
 
@@ -247,7 +304,7 @@ export async function loadProduct(handle: string, force = false): Promise<Produc
   if (res.status === 404) value = 'gone';
   else {
     const p = await res.json();
-    const variants: { price: number; compare_at_price: number | null; available: boolean }[] = Array.isArray(p.variants) ? p.variants : [];
+    const variants: { id: number; price: number; compare_at_price: number | null; available: boolean }[] = Array.isArray(p.variants) ? p.variants : [];
     const v = variants.find((x) => x.available) ?? variants[0];
     const price = typeof v?.price === 'number' ? v.price : Number(p.price) || 0;
     const compare = typeof v?.compare_at_price === 'number' ? v.compare_at_price : null;
@@ -260,7 +317,10 @@ export async function loadProduct(handle: string, force = false): Promise<Produc
       compareAtPrice: compare && compare > price ? compare : null,
       priceVaries: !!p.price_varies,
       available: p.available === true,
+      variantId: variants.length === 1 && typeof v?.id === 'number' ? v.id : null,
     };
+    const before = savedDetails.products[handle];
+    if (value.available && before) value.backAt = before.available ? before.backAt : Date.now();
   }
   details.set(handle, { at: Date.now(), value });
   if (value === 'gone') delete savedDetails.products[handle];

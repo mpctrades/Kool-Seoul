@@ -57,6 +57,71 @@ export const IOS_APP_SCRIPT = `(function () {
 })();
 `;
 
+/**
+ * iPhone only, on every store page, before the theme's scripts: the wishlist without an account.
+ *
+ * The theme already keeps the list on the phone (localStorage "mpcWishlist") and adds it to the account at the first
+ * sign-in; only its "sign in first" pop-up stops guests. That pop-up is switched off here (its own "already there"
+ * mark), so every heart works at once.
+ *
+ * One case is not covered by the theme: a guest saves products on a phone where account A was used, then signs in as B.
+ * The theme then shows B's list instead of the one on the phone (A's products must not go to B) and the guest's
+ * products would be lost with it. So they are noted ("ksGuestWishlist": on the phone, not in A's account) as each page
+ * starts, and once B's list has arrived the missing ones are saved with the theme's own heart. The note goes when B's
+ * account has them.
+ */
+export const GUEST_WISHLIST_SCRIPT = `(function () {
+  if (window.__ksGuestWl || window.top !== window || location.hostname.replace(/^www[.]/, '') !== 'koolseoul.com') return;
+  window.__ksGuestWl = 1;
+  window.__mpcWLG = 1;
+  var LIST = 'mpcWishlist', NOTE = 'ksGuestWishlist';
+  function read(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function text(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function write(v) { try { v ? localStorage.setItem(NOTE, JSON.stringify(v)) : localStorage.removeItem(NOTE); } catch (e) {} }
+  function handles(a) {
+    return (Array.isArray(a) ? a : []).map(function (i) { return i && i.h; }).filter(function (h) { return typeof h === 'string' && h; });
+  }
+  function note() {
+    var n = read(NOTE);
+    return n && typeof n.owner === 'string' && Array.isArray(n.items) ? n : null;
+  }
+  // The list was never on this phone, or iOS cleared the website's storage: the app may have its own copy.
+  if (text(LIST) === null && window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'wishlistMissing' }));
+
+  var owner = text('kswl_owner'), base = read('kswl_base'), old = note();
+  if (owner && Array.isArray(base)) {
+    var extra = handles(read(LIST)).filter(function (h) { return base.indexOf(h) < 0; });
+    // Noted for another account and still to be merged: kept, with anything new.
+    if (old && old.owner !== owner) old.items.forEach(function (h) { if (extra.indexOf(h) < 0) extra.push(h); });
+    write(extra.length ? { owner: old ? old.owner : owner, items: extra.slice(0, 200), tries: old && old.tries || 0 } : null);
+  }
+
+  var added = false;
+  document.addEventListener('mpcwl:sync', function () {
+    var ks = window.MPCWL && window.MPCWL.ks, n = note();
+    var id = ks && ks.s ? String(ks.s.cid) : '';
+    // Not signed in, the account's list did not arrive, or the theme merges by itself (same account).
+    if (!n || !id || text('kswl_owner') !== id || n.owner === id) return;
+    var account = read('kswl_base') || [], list = handles(read(LIST));
+    if (n.items.every(function (h) { return account.indexOf(h) >= 0; }) || n.tries >= 5) { write(null); return; }
+    if (added) return;
+    added = true;
+    n.tries++;
+    write(n);
+    n.items.slice().reverse().forEach(function (h) {
+      if (list.indexOf(h) >= 0) return; // a heart on it would remove it
+      var b = document.createElement('button');
+      b.className = 'mpcwl-h';
+      b.style.display = 'none';
+      b.setAttribute('data-h', h);
+      document.body.appendChild(b);
+      b.click();
+      document.body.removeChild(b);
+    });
+  });
+})();
+`;
+
 /** iPhone: opens the site's own "Search by photo" pop-up (its button is in the hidden header), once it is there. */
 export const PHOTO_SEARCH_SCRIPT = `(function () {
   var tries = 0;
@@ -81,6 +146,10 @@ export type PageMessage =
   | { type: 'cart'; count: number; sig: string; token?: string; total?: number; image?: string | null }
   /** The website's wishlist (product handles, kept by the theme in localStorage "mpcWishlist"). */
   | { type: 'wishlist'; handles: string[] }
+  /** iPhone: the website's storage has no wishlist at all (new, or cleared by iOS). */
+  | { type: 'wishlistMissing' }
+  /** iPhone, answer to bagScript(): the variants that went into the bag. */
+  | { type: 'bag'; token: number; added: number[] }
   /** Signed customer identity from the theme (snippet ks-app-customer-link), for order alerts. */
   | { type: 'customerLink'; customerId: string | null; ts?: number; sig?: string }
   /** Answer to Android Back: whether the page closed a pop-up itself. */
@@ -118,6 +187,10 @@ export function parsePageMessage(data: string): PageMessage | null {
         : null;
     case 'wishlist':
       return Array.isArray(m.handles) ? { type: 'wishlist', handles: m.handles.filter((h: unknown): h is string => typeof h === 'string').slice(0, 500) } : null;
+    case 'wishlistMissing':
+      return { type: 'wishlistMissing' };
+    case 'bag':
+      return typeof m.token === 'number' && Array.isArray(m.added) ? { type: 'bag', token: m.token, added: m.added.filter((v): v is number => typeof v === 'number') } : null;
     case 'back':
       return typeof m.token === 'number' ? { type: 'back', token: m.token, handled: m.handled === true } : null;
     case 'shown':
@@ -133,6 +206,27 @@ export function parsePageMessage(data: string): PageMessage | null {
 /** Asks the page to close its open pop-up; it answers with a 'back' message carrying the same token. */
 export function backScript(token: number) {
   return `window.__ksBack ? window.__ksBack(${token}) : window.ReactNativeWebView.postMessage(JSON.stringify({type:'back',token:${token},handled:false})); true;`;
+}
+
+/**
+ * iPhone: puts one of each variant in the bag, from a store page (it has the shop's cart cookie). Shopify refuses the
+ * whole request when one variant cannot be added (just sold out): then each is tried alone. The page reports the new
+ * cart by itself (APP_MODE_SCRIPT).
+ */
+export function bagScript(token: number, variants: number[]) {
+  return `(function () {
+  var ids = ${JSON.stringify(variants)}, added = [];
+  function add(list) {
+    return fetch('/cart/add.js', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ items: list.map(function (id) { return { id: id, quantity: 1 }; }) }) })
+      .then(function (r) { if (r.ok) added = added.concat(list); return r.status; });
+  }
+  function done() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'bag', token: ${token}, added: added })); }
+  add(ids).then(function (status) {
+    if (status !== 422 || ids.length < 2) return;
+    return ids.reduce(function (p, id) { return p.then(function () { return add([id]); }); }, Promise.resolve());
+  }).then(done, done);
+})(); true;`;
 }
 
 // Safe to run many times: Android may inject it before <head> exists, or into the previous page.

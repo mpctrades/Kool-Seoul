@@ -3,24 +3,42 @@ import * as Notifications from 'expo-notifications';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NotificationBell } from '@/components/app-bar';
 import { Brand } from '@/constants/brand';
 import { useOnline } from '@/hooks/use-online';
+import { useSignedIn } from '@/lib/account';
 import { loadAlerts } from '@/lib/alerts';
 import { t } from '@/lib/i18n';
 import { openSitePage } from '@/lib/navigation';
 import { notificationState, turnOnNotifications } from '@/lib/notifications';
 import { priceWhenAdded } from '@/lib/push-server';
-import { formatPrice, loadCurrency, loadProduct, removeFromWishlist, useWishlist, type ProductResult } from '@/lib/wishlist';
+import { addToBag, formatPrice, isBackInStock, loadCurrency, loadProduct, removeFromWishlist, useWishlist, type ProductResult, type WishlistProduct } from '@/lib/wishlist';
 
 /** Products loaded at the same time: the shop answers 429 (too many requests) to quick bursts. */
 const LOADS_AT_ONCE = 3;
 
 /** A product's row: its details, 'error' (not loaded, e.g. offline) or undefined (loading). */
 type Row = ProductResult | 'error' | undefined;
+
+const FILTERS = ['all', 'back', 'drop', 'out'] as const;
+type Filter = (typeof FILTERS)[number];
+const FILTER_TEXT = { all: 'wishlist.filterAll', back: 'wishlist.backInStock', drop: 'wishlist.filterDrop', out: 'wishlist.soldOut' } as const;
+
+function matches(filter: Filter, handle: string, row: Row) {
+  if (filter === 'all') return true;
+  if (typeof row !== 'object') return false;
+  if (filter === 'out') return !row.available;
+  return filter === 'back' ? isBackInStock(row) : row.available && isCheaper(handle, row);
+}
+
+/** Cheaper than when it was saved. */
+function isCheaper(handle: string, product: WishlistProduct) {
+  const added = priceWhenAdded(handle);
+  return added !== undefined && product.price < added;
+}
 
 /** Product details for `handles`, a few at a time. `force` skips the few-minutes cache (pull to refresh). */
 function useProducts(handles: string[]) {
@@ -81,6 +99,13 @@ export function NativeWishlist() {
   const online = useOnline();
   const [refreshing, setRefreshing] = useState(false);
   const [alerts, setAlerts] = useState<'on' | 'ask' | 'settings'>('on');
+  const signedIn = useSignedIn();
+  const [filter, setFilter] = useState<Filter>('all');
+  // Products being put in the bag (the button waits), and what came of it.
+  const [adding, setAdding] = useState<string[]>([]);
+  const [bagNote, setBagNote] = useState<{ text: string; ok: boolean } | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(noteTimer.current), []);
   const list = useRef<FlatList<string>>(null);
   const navigation = useNavigation();
 
@@ -123,6 +148,33 @@ export function NativeWishlist() {
     }
   };
 
+  const counts = Object.fromEntries(FILTERS.map((f) => [f, handles.filter((h) => matches(f, h, rows[h])).length])) as Record<Filter, number>;
+  // The filter's last product went (removed, or no longer in it): back to the whole list.
+  const current: Filter = counts[filter] ? filter : 'all';
+  const visible = handles.filter((h) => matches(current, h, rows[h]));
+  const inStock = handles.flatMap((h) => {
+    const row = rows[h];
+    return typeof row === 'object' && row.available ? [{ handle: h, variantId: row.variantId }] : [];
+  });
+  // Several versions (an album's covers, a size): the shopper chooses on the product's page, the app does not guess.
+  const ready = inStock.flatMap((p) => (p.variantId ? [{ handle: p.handle, variantId: p.variantId }] : []));
+  const toChoose = inStock.length - ready.length;
+
+  const add = async (items: { handle: string; variantId: number }[]) => {
+    if (adding.length) return;
+    setAdding(items.map((i) => i.handle));
+    const added = await addToBag(items.map((i) => i.variantId));
+    setAdding([]);
+    const n = added?.length ?? 0;
+    const ok = n === items.length;
+    setBagNote({
+      ok,
+      text: ok ? (n === 1 ? t('wishlist.added1') : t('wishlist.addedN', { n })) : n ? t('wishlist.addedSome', { n, total: items.length }) : t('wishlist.addFailed'),
+    });
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setBagNote(null), 6000);
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <StatusBar style="dark" />
@@ -137,11 +189,34 @@ export function NativeWishlist() {
         </View>
         <NotificationBell />
       </View>
+      {FILTERS.some((f) => f !== 'all' && counts[f] > 0) && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filters} contentContainerStyle={styles.filtersContent}>
+          {FILTERS.filter((f) => counts[f] > 0).map((f) => (
+            <Pressable
+              key={f}
+              onPress={() => setFilter(f)}
+              style={({ pressed }) => [styles.filter, current === f && styles.filterOn, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: current === f }}
+            >
+              <Text style={[styles.filterText, current === f && styles.filterTextOn]}>{`${t(FILTER_TEXT[f])} ${counts[f]}`}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
       <FlatList
         ref={list}
-        data={handles}
+        data={visible}
         keyExtractor={(h) => h}
-        renderItem={({ item }) => <ProductRow handle={item} row={rows[item]} currency={currency} />}
+        renderItem={({ item }) => (
+          <ProductRow
+            handle={item}
+            row={rows[item]}
+            currency={currency}
+            adding={adding.includes(item)}
+            onAdd={(variantId) => void add([{ handle: item, variantId }])}
+          />
+        )}
         ItemSeparatorComponent={Separator}
         contentContainerStyle={handles.length ? styles.content : styles.emptyContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Brand.pink} colors={[Brand.pink]} />}
@@ -163,18 +238,59 @@ export function NativeWishlist() {
             </View>
           ) : null
         }
-        ListFooterComponent={handles.length > 0 && alerts === 'on' ? <Text style={styles.footer}>{t('wishlist.alertsHint')}</Text> : null}
+        ListFooterComponent={
+          handles.length > 0 ? (
+            <>
+              {alerts === 'on' && <Text style={styles.footer}>{t('wishlist.alertsHint')}</Text>}
+              {signedIn === false && (
+                <Pressable onPress={() => router.navigate('/account')} style={({ pressed }) => [styles.guest, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+                  <Text style={styles.guestText}>
+                    {t('wishlist.guest')} <Text style={styles.guestLink}>{t('wishlist.guestSignIn')}</Text>
+                  </Text>
+                </Pressable>
+              )}
+            </>
+          ) : null
+        }
         ListEmptyComponent={<Empty />}
       />
+      {(bagNote || (online && ready.length > 1)) && (
+        <View style={styles.bagBar}>
+          {bagNote ? (
+            <View style={styles.bagNote} accessibilityLiveRegion="polite">
+              <Text style={styles.bagNoteText}>{bagNote.text}</Text>
+              {bagNote.text !== t('wishlist.addFailed') && (
+                <Pressable onPress={() => router.navigate('/cart')} hitSlop={12} accessibilityRole="button">
+                  <Text style={styles.guestLink}>{t('wishlist.viewBag')}</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
+            toChoose > 0 && <Text style={styles.bagHint}>{toChoose === 1 ? t('wishlist.choose1') : t('wishlist.chooseN', { n: toChoose })}</Text>
+          )}
+          {online && ready.length > 1 && (
+            <Pressable
+              onPress={() => void add(ready)}
+              disabled={adding.length > 0}
+              style={({ pressed }) => [styles.bagButton, (pressed || adding.length > 0) && { opacity: 0.7 }]}
+              accessibilityRole="button"
+              accessibilityState={{ busy: adding.length > 0 }}
+            >
+              {adding.length > 1 ? <ActivityIndicator color={Brand.white} /> : <Text style={styles.buttonText}>{t('wishlist.addAll', { n: ready.length })}</Text>}
+            </Pressable>
+          )}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
-function ProductRow({ handle, row, currency }: { handle: string; row: Row; currency: string }) {
+function ProductRow({ handle, row, currency, adding, onAdd }: { handle: string; row: Row; currency: string; adding: boolean; onAdd: (variantId: number) => void }) {
   const product = typeof row === 'object' ? row : null;
   const title = product?.title ?? handle.replace(/-/g, ' ');
-  const added = priceWhenAdded(handle);
-  const dropped = !!product && added !== undefined && product.price < added;
+  const dropped = !!product && isCheaper(handle, product);
+  const back = !!product && isBackInStock(product);
+  const variantId = product?.variantId;
   const price = product ? formatPrice(product.price, currency) : '';
 
   return (
@@ -222,6 +338,7 @@ function ProductRow({ handle, row, currency }: { handle: string; row: Row; curre
               {product && (
                 <View style={styles.badges}>
                   {!product.available && <Badge text={t('wishlist.soldOut')} kind="muted" />}
+                  {back && <Badge text={t('wishlist.backInStock')} kind="pink" />}
                   {product.available && dropped && <Badge text={t('wishlist.priceDropped')} kind="pink" />}
                   {product.available && !dropped && !!product.compareAtPrice && <Badge text={t('wishlist.sale')} kind="pink" />}
                 </View>
@@ -230,15 +347,29 @@ function ProductRow({ handle, row, currency }: { handle: string; row: Row; curre
           )}
         </View>
       </Pressable>
-      <Pressable
-        onPress={() => removeFromWishlist(handle)}
-        hitSlop={12}
-        style={({ pressed }) => [styles.heart, pressed && { opacity: 0.5 }]}
-        accessibilityRole="button"
-        accessibilityLabel={t('wishlist.remove', { title })}
-      >
-        <Ionicons name="heart" size={24} color={Brand.pink} />
-      </Pressable>
+      <View style={styles.actions}>
+        <Pressable
+          onPress={() => removeFromWishlist(handle)}
+          hitSlop={12}
+          style={({ pressed }) => [styles.heart, pressed && { opacity: 0.5 }]}
+          accessibilityRole="button"
+          accessibilityLabel={t('wishlist.remove', { title })}
+        >
+          <Ionicons name="heart" size={24} color={Brand.pink} />
+        </Pressable>
+        {product?.available && variantId !== undefined && (
+          <Pressable
+            onPress={() => (variantId ? onAdd(variantId) : openSitePage(`/products/${handle}`, title))}
+            disabled={adding}
+            hitSlop={8}
+            style={({ pressed }) => [styles.add, (pressed || adding) && { opacity: 0.5 }]}
+            accessibilityRole="button"
+            accessibilityLabel={t(variantId ? 'wishlist.addA11y' : 'wishlist.chooseA11y', { title })}
+          >
+            <Text style={styles.addText}>{t(variantId ? 'wishlist.add' : 'wishlist.choose')}</Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -301,11 +432,28 @@ const styles = StyleSheet.create({
   price: { fontSize: 15, fontWeight: '800', color: Brand.ink },
   compareAt: { fontSize: 13, color: Brand.muted, textDecorationLine: 'line-through' },
   note: { fontSize: 13, color: Brand.muted },
-  badges: { flexDirection: 'row', gap: 6 },
+  badges: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   badgeText: { fontSize: 11, fontWeight: '700' },
   placeholder: { height: 11, borderRadius: 6, backgroundColor: Brand.surface },
-  heart: { paddingLeft: 12, paddingVertical: 8 },
+  actions: { alignItems: 'flex-end', gap: 10, paddingLeft: 12 },
+  heart: { paddingLeft: 12, paddingVertical: 4 },
+  add: { borderRadius: 999, borderWidth: 1.5, borderColor: Brand.pink, paddingHorizontal: 14, paddingVertical: 6 },
+  addText: { fontSize: 13, fontWeight: '700', color: Brand.pink },
+  filters: { flexGrow: 0 },
+  filtersContent: { gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
+  filter: { borderRadius: 999, borderWidth: 1, borderColor: Brand.border, paddingHorizontal: 14, paddingVertical: 8 },
+  filterOn: { backgroundColor: Brand.ink, borderColor: Brand.ink },
+  filterText: { fontSize: 14, fontWeight: '600', color: Brand.ink },
+  filterTextOn: { color: Brand.white },
+  guest: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
+  guestText: { fontSize: 13, color: Brand.muted, textAlign: 'center' },
+  guestLink: { fontSize: 13, fontWeight: '700', color: Brand.pink },
+  bagBar: { gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Brand.border, backgroundColor: Brand.white },
+  bagNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  bagNoteText: { flex: 1, fontSize: 14, fontWeight: '600', color: Brand.ink },
+  bagHint: { fontSize: 13, color: Brand.muted, textAlign: 'center' },
+  bagButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: Brand.pink, paddingHorizontal: 20 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: Brand.border, marginLeft: 98 },
   footer: { fontSize: 12, color: Brand.muted, textAlign: 'center', marginTop: 16 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },

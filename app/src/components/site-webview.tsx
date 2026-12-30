@@ -14,13 +14,13 @@ import { useOnline } from '@/hooks/use-online';
 import { usePageSkeleton } from '@/hooks/use-page-skeleton';
 import { noteSignedIn } from '@/lib/account';
 import { noteCart, noteCustomerLink, noteWishlist } from '@/lib/push-server';
-import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, parsePageMessage, IOS_APP_SCRIPT, SUB_PAGE_SCRIPT } from '@/lib/app-mode';
+import { APP_MODE_SCRIPT, APP_USER_AGENT, backScript, parsePageMessage, GUEST_WISHLIST_SCRIPT, IOS_APP_SCRIPT, SUB_PAGE_SCRIPT } from '@/lib/app-mode';
 import { checkoutLinkFor, noteCartReport } from '@/lib/cart';
 import { t } from '@/lib/i18n';
 import { decideLink, payingAfter } from '@/lib/links';
 import { noteWishlistSize } from '@/lib/notifications';
 import { isSiteUrl, isWebUrl, pageKey, productHandleOf, siteUrl, startUrl } from '@/lib/site';
-import { noteWishlistReport, registerWishlistPage } from '@/lib/wishlist';
+import { noteBagAnswer, noteWishlistMissing, noteWishlistReport, registerWishlistPage } from '@/lib/wishlist';
 
 /** No answer from the page to Back within this time (busy or still loading): the app goes back itself. */
 const BACK_ANSWER_MS = 600;
@@ -56,7 +56,7 @@ type Props = {
  */
 export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWebView({ path, backToPathFirst = false, onCanGoBackChange, onTitleChange, subPage = false, onPageChange, firstPageScript }, ref) {
   const webviewRef = useRef<WebView>(null);
-  const pageScript = Platform.OS === 'ios' ? IOS_APP_SCRIPT + APP_MODE_SCRIPT : subPage ? SUB_PAGE_SCRIPT + APP_MODE_SCRIPT : APP_MODE_SCRIPT;
+  const pageScript = Platform.OS === 'ios' ? IOS_APP_SCRIPT + GUEST_WISHLIST_SCRIPT + APP_MODE_SCRIPT : subPage ? SUB_PAGE_SCRIPT + APP_MODE_SCRIPT : APP_MODE_SCRIPT;
   const firstScriptSent = useRef(false);
   const navigation = useNavigation();
   const online = useOnline();
@@ -290,6 +290,12 @@ export const SiteWebView = forwardRef<SiteWebViewHandle, Props>(function SiteWeb
         void noteWishlistSize(msg.handles.length);
         // iPhone: the native Wishlist tab's copy of the list.
         if (Platform.OS === 'ios') noteWishlistReport(msg.handles, e.nativeEvent.url, (js) => webviewRef.current?.injectJavaScript(js));
+        break;
+      case 'wishlistMissing':
+        noteWishlistMissing((js) => webviewRef.current?.injectJavaScript(js));
+        break;
+      case 'bag':
+        noteBagAnswer(msg.token, msg.added);
         break;
       case 'customerLink':
         noteCustomerLink(msg.customerId && msg.ts && msg.sig ? { customerId: msg.customerId, ts: msg.ts, sig: msg.sig } : null);

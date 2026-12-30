@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
-import { isSignedIn } from '@/lib/account';
 import { savedPrefs } from '@/lib/alert-prefs';
 import { t } from '@/lib/i18n';
 import { askOnProductAlert, notificationState, turnOnNotifications } from '@/lib/notifications';
@@ -50,12 +49,9 @@ export function ProductPanel({ handle, run }: { handle: string; run: (js: string
 
   const on = saved || saving;
   const save = () => {
-    // A guest is asked to sign in by the page: not saved until then.
-    if (isSignedIn()) {
-      setSaving(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setSaving(false), SAVE_MS);
-    }
+    setSaving(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSaving(false), SAVE_MS);
     saveOnPage(handle, run);
   };
   const toggleHeart = () => {
