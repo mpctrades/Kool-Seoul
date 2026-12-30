@@ -7,13 +7,14 @@ The iPhone version of [`play-console-checklist.md`](play-console-checklist.md). 
 
 | Step | Who | State (30 Dec 2026) |
 |---|---|---|
-| iOS settings in `app.json`, team ID in `eas.json` | iOS dev | Done. Still to fill in: `appleId`, `ascAppId` (section 1) |
+| iOS settings in `app.json`, team ID in `eas.json` | iOS dev | Done, with the app's Apple ID number (6853940066). iPhone only, version 1.0.0 |
 | Same Apple account as Ma Petite Corée | Sophea | Decided |
-| Bundle ID registered, app created in App Store Connect | Sophea | **To do / confirm** |
+| Bundle ID registered, app created in App Store Connect | Sophea | Done: Apple ID 6853940066, SKU `kool-seoul-ios` |
 | Native features for guideline 4.2 (section 5) | iOS dev | Built, server and K-pop live |
 | Order alerts and My orders only for the order's account | Server | **Live** since 30 Dec |
 | Second server update: concert calendar, no late or false alerts, promotions off by default on iPhone, icon badge | Server | **Live** since 30 Dec |
-| Third server update: release dates, concert alerts off, pictures in alerts, automatic deletion (stays off) | Server | In the code (branch `ios`), **waits for a "yes"** |
+| Third server update: release dates, concert alerts off, pictures in alerts, automatic deletion (stays off) | Server | **Live** since 30 Dec |
+| AI skin analysis on iPhone | iOS dev | Hidden, not part of version 1 |
 | Automatic account deletion | Sophea | Built and tested without a real customer. Needs the scope `write_customer_data_erasure`, then a test account |
 | Privacy and delete-account pages | Sophea | Text ready, **to publish** (the live ones name Android only) |
 | Ad trackers off inside the iPhone app ([`trackers.md`](trackers.md)) | iOS dev | Done, in the app only |
@@ -37,7 +38,7 @@ The iPhone version of [`play-console-checklist.md`](play-console-checklist.md). 
 
 | Key | Where to find it |
 |---|---|
-| `appleId` | The Apple ID email used to upload |
+| `appleId` | Not in the file: EAS asks for it when you upload, so no email is in git |
 | `ascAppId` | App Store Connect → the app → App Information → **Apple ID** (a number) |
 | `appleTeamId` | developer.apple.com → Account → Membership details → **Team ID** (10 characters) |
 
@@ -124,6 +125,24 @@ probably passes, but a reviewer may call it a support flow.
   customer (`customerRequestDataErasure`, done after 5 days; orders stay without personal data). To turn it on: add the
   scope `write_customer_data_erasure` to our Shopify app, test with a test account, set `ACCOUNT_ERASURE=1`. The app then
   shows it by itself, without a new version.
+
+#### Turn automatic deletion on: exact steps
+
+1. Shopify **Dev Dashboard** (dev.shopify.com) → Apps → the app whose keys our alerts server uses → **Versions** → new version →
+   **Scopes**: add `write_customer_data_erasure`. Keep all the others. **Release**. If the app also asks for protected customer
+   data access, stop and send a picture of that screen.
+2. Shopify admin (koolseoul) → Settings → Apps → the same app → approve the new permission.
+3. Ask Claude to check, read only, that the server now has it.
+4. Make a **test customer**: a new email address only for this. Sign in on the website, place one cheap order, wait until it is
+   sent or cancel and refund it. Never use a real customer.
+5. With a "yes": back up, set `ACCOUNT_ERASURE=1` in the live settings, restart the server. **Everyone with the iPhone app gets
+   it from that moment**, so do this before the app is public.
+6. On a test iPhone: sign in as the test customer → Account → Delete my account → sign in again with the emailed code → confirm.
+   Try once with another account at the second sign-in: it must be refused.
+7. Check: the app is signed out and its lists are empty; in Shopify admin the test customer shows a pending erasure (it can still
+   be cancelled there for 5 days). About 5 days later: name, email and address are gone, the order is still there.
+8. All good: leave it on and publish the extra paragraphs in the privacy and delete-account pages. Anything wrong: set
+   `ACCOUNT_ERASURE=0` and restart. The app shows the form again by itself.
 
 ### Permissions the app asks for
 

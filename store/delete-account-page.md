@@ -6,7 +6,8 @@ visible. Then enter https://koolseoul.com/pages/delete-account in Play Console �
 The app opens this page from **Shop tab → More → Delete my account** (and the privacy page from
 **Privacy policy** just above it), so both pages must be live before the app is released.
 
-**The "Kool Seoul app" paragraph was corrected on 30 December 2026: the live page still has to be updated.**
+**Final text of 30 December 2026: waits for approval, not published.** Staff: a request also means deleting the person's skin
+analysis on our server and in Brevo.
 
 ---
 
@@ -21,6 +22,9 @@ request, it is deleted 12 months after the app was last opened.
 the form below, or email **contact@koolseoul.com** from your account's email address with the subject
 "Account deletion". We confirm the deletion within 30 days. Invoices are kept for the period the law
 requires, then deleted.
+
+**AI skin analysis** (website and Android app): your email, first name, answers and results are deleted with the same request.
+Write from the email address you used for the analysis.
 
 ---
 

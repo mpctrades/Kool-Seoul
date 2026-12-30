@@ -28,7 +28,9 @@ Push tests: https://expo.dev/notifications, with the phone's push token.
 | 15 | Search an artist, follow, close and reopen the app | Still followed |
 | 16 | Artist page: change the alert switches, reopen | Choices are kept |
 | 17 | No concerts for your artists | No concert section, no empty title, no concert alert switch |
-| 17b | Pre-order with a release date (after the next server update) | Same number of days as the badge on the website |
+| 17b | Pre-order with a release date | "Release D-12" and "Release date: 11 Jan", same days as the website |
+| 17c | Follow an artist, look at its alert switches | No "Last day of a pre-order" |
+| 17d | Shop tab, and links in the shop pages | No AI skin analysis |
 | **No internet** | | |
 | 18 | First launch in airplane mode | Offline screen, no crash |
 | 19 | Airplane mode after using the app: Wishlist, K-pop, Notifications | Last content shows; back online it reloads |

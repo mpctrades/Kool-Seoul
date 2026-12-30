@@ -59,8 +59,8 @@ Available in English and Japanese.
 Questions? contact@koolseoul.com
 ```
 
-Left out on purpose: concert **alerts** (off in version 1; only the list of dates is shown), the days left before a
-release (needs the next server update), "last day of a pre-order" (no product has a closing date), Apple Pay and PayPal
+Left out on purpose: the AI skin analysis (hidden on iPhone), concert **alerts** (off in version 1; only the
+list of dates is shown), the days left before a release (could be read as the last day to order), "last day of a pre-order" (no product has a closing date), Apple Pay and PayPal
 (until tested on a real iPhone).
 
 **What's New**: not asked for on the first version.
@@ -89,21 +89,43 @@ Data the shop's pages collect inside the app counts as collected by the app. Fac
 "Facebook & Instagram" and "Google & YouTube" apps can send orders to Meta and Google straight from Shopify's servers. The
 app cannot stop that. While it is on for orders made in the app, "No" is not true.
 
-| Data type | Linked to the person | Used for |
-|---|---|---|
-| Name, Email Address, Phone Number, Physical Address | Yes | App Functionality; Email also Developer's Advertising or Marketing (newsletter) |
-| Payment Info | Yes | App Functionality (Shopify checkout) |
-| Purchase History | Yes | App Functionality, Analytics |
-| Search History | Yes | Analytics |
-| Photos or Videos | No | App Functionality (search by photo) |
-| Customer Support | Yes | App Functionality (contact forms) |
-| User ID | Yes | App Functionality (shop customer number) |
-| Device ID | Yes | App Functionality (push address, install number), Analytics (visitor number) |
-| Product Interaction | Yes | App Functionality, Analytics |
+Same order as App Store Connect. First question, "Do you or your third-party partners collect data from this app?": **Yes**.
+Tick only the types marked Yes. "Tracking" is **No** for every one.
 
-- **Tracking**: No, after the Shopify check above.
-- **Not collected**: precise or coarse location, contacts, health, browsing outside the shop, crash data (the app has no
-  crash tool; Apple's own reports do not count).
+| Group | Data type | Collected | Used for | Linked to the person |
+|---|---|---|---|---|
+| Contact Info | Name | **Yes** | App Functionality | Yes |
+| | Email Address | **Yes** | Developer's Advertising or Marketing (newsletter), App Functionality | Yes |
+| | Phone Number | **Yes** | App Functionality | Yes |
+| | Physical Address | **Yes** | App Functionality | Yes |
+| | Other User Contact Info | No | | |
+| Health & Fitness | Health, Fitness | No | | |
+| Financial Info | Payment Info | **Yes** | App Functionality (Shopify's checkout) | Yes |
+| | Credit Info, Other Financial Info | No | | |
+| Location | Precise Location, Coarse Location | No | | |
+| Sensitive Info | Sensitive Info | No | | |
+| Contacts | Contacts | No | | |
+| User Content | Emails or Text Messages | No | | |
+| | Photos or Videos | **Yes** | App Functionality (search by photo) | No |
+| | Audio Data, Gameplay Content | No | | |
+| | Customer Support | **Yes** | App Functionality (contact forms) | Yes |
+| | Other User Content | **Yes** | App Functionality (product reviews) | Yes |
+| Browsing History | Browsing History | No (only our own shop: Product Interaction) | | |
+| Search History | Search History | **Yes** | Analytics | Yes |
+| Identifiers | User ID | **Yes** | App Functionality (shop customer number) | Yes |
+| | Device ID | **Yes** | Analytics, App Functionality (push address, install and visitor numbers) | Yes |
+| Purchases | Purchase History | **Yes** | Analytics, App Functionality | Yes |
+| Usage Data | Product Interaction | **Yes** | Analytics, App Functionality | Yes |
+| | Advertising Data, Other Usage Data | No | | |
+| Diagnostics | Crash Data | No (Apple's own reports do not count) | | |
+| | Performance Data | **Yes** | Analytics (Shopify measures page speed) | No |
+| | Other Diagnostic Data | No | | |
+| Surroundings | Environment Scanning | No | | |
+| Body | Hands, Head | No | | |
+| Other Data | Other Data Types | **Yes** | Analytics, App Functionality (language, time zone, country setting, screen size) | Yes |
+
+- These answers are for the app **without the AI skin analysis** (hidden on iPhone).
+- Crash reports: Apple's own only (App Store Connect and Xcode). No Sentry.
 - App SDKs: Expo (push goes through Expo's service, then Apple), WebView, NetInfo. OneSignal and Firebase are **not** in
   the iPhone build.
 
