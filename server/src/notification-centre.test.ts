@@ -241,10 +241,14 @@ describe('notification centre', { skip: !TEST_DB ? 'TEST_DATABASE_URL not set' :
       await orderFromPhone(phone, ACCOUNT_A);
       const unread = (await centre(phone)).filter((n) => !n.readAt).length;
       const badges: unknown[] = [];
-      const log = { info: (m: { to?: string; badge?: number }) => m.to?.includes(phone) && badges.push(m.badge), warn() {}, error() {} };
+      await pool.query(`UPDATE notifications SET image = 'https://cdn.shopify.com/a.jpg' WHERE device_id = (SELECT id FROM devices WHERE install_id = $1)`, [phone]);
+      const pictures: unknown[] = [];
+      const log = { info: (m: { to?: string; badge?: number; image?: string; mutable?: boolean }) => m.to?.includes(phone) && badges.push(m.badge) && pictures.push([m.image, m.mutable]), warn() {}, error() {} };
       await sendPending(log as unknown as Parameters<typeof sendPending>[0]);
       assert.ok(badges.length >= 2 && unread >= 2);
       assert.ok(badges.every((b) => b === (platform === 'ios' ? unread : undefined)), `${platform}: ${badges}`);
+      // The product picture: iPhones need the message marked as changeable, for the app's extension to add it.
+      assert.deepEqual(pictures, badges.map(() => ['https://cdn.shopify.com/a.jpg', platform === 'ios' ? true : undefined]));
     }
   });
 

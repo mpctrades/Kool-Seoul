@@ -71,6 +71,7 @@
       ],
       "./plugins/with-camera-query",
       "./plugins/with-scene-delegate",
+      "./plugins/with-notification-images",
       [
         "expo-notifications",
         {

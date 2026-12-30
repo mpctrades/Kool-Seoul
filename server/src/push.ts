@@ -26,6 +26,7 @@ type Pending = {
   push_token: string | null;
   language: Language;
   timezone: string | null;
+  platform: 'ios' | 'android';
   /** Order alerts: the order's account is the one signed in on the phone. */
   account_signed_in: boolean;
   /** The phone registered moments ago without an account: the app says who is signed in once a store page has loaded. */
@@ -183,7 +184,7 @@ async function sendPendingNow(log: FastifyBaseLogger) {
   if (await sendingPaused()) return;
   const { rows } = await pool.query<Pending>(
     `SELECT n.id, n.device_id, n.kind, n.product_id, n.title, n.body, n.image, n.data, n.created_at,
-       d.push_token, d.language, d.timezone,
+       d.push_token, d.language, d.timezone, d.platform,
        COALESCE(n.customer_id = d.customer_id, false) AS account_signed_in,
        (n.customer_id IS NOT NULL AND d.customer_id IS NULL AND d.updated_at > now() - interval '5 minutes') AS account_unsure
      FROM notifications n JOIN devices d ON d.id = n.device_id
@@ -211,13 +212,14 @@ async function sendPendingNow(log: FastifyBaseLogger) {
     priority: 'high',
     // iPhone only: Android messages stay as they were.
     ...(unread.has(r.device_id) && { badge: unread.get(r.device_id) }),
-    // Product picture, shown expanded. Android only for now: iOS needs a Notification Service Extension.
+    // Product picture. iPhone: the app's extension fetches it (app/plugins/notification-images), which mutableContent starts.
     ...(r.image && { richContent: { image: r.image } }),
+    ...(r.image && r.platform === 'ios' && { mutableContent: true }),
   }));
 
   for (const chunk of expo.chunkPushNotifications(messages) as typeof messages[]) {
     if (dryRun) {
-      for (const m of chunk) log.info({ to: m.to, title: m.title, body: m.body, image: m.richContent?.image, badge: m.badge }, 'Push (dry run)');
+      for (const m of chunk) log.info({ to: m.to, title: m.title, body: m.body, image: m.richContent?.image, mutable: m.mutableContent, badge: m.badge }, 'Push (dry run)');
       await pool.query(`UPDATE notifications SET status = 'sent', sent_at = now() WHERE id = ANY($1)`, [
         chunk.map((m) => m.notificationId),
       ]);

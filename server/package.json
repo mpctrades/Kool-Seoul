@@ -10,6 +10,7 @@
     "typecheck": "tsc",
     "test": "tsx --test --test-concurrency=1 src/*.test.ts",
     "webhooks": "tsx src/register-webhooks.ts",
+    "universal-links": "tsx src/universal-links.ts",
     "test-push": "tsx src/send-test.ts",
     "kpop-sync": "tsx src/sync-kpop.ts",
     "why": "tsx src/why.ts",
