@@ -274,7 +274,7 @@ export function daysUntil(end: string | null | undefined, now = Date.now()): num
   return days >= 0 ? days : null;
 }
 
-/** The last day of a pre-order or a release day, "15 Jan", in the phone's language. */
+/** A release day, "15 Jan", in the phone's language. */
 export function shortDay(end: string) {
   return new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${end}T00:00:00Z`));
 }

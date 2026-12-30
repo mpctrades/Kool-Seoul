@@ -8,9 +8,9 @@ import { savedPrefs } from '@/lib/alert-prefs';
 import { t } from '@/lib/i18n';
 import type { ArtistAlertKey, ArtistAlerts } from '@/lib/kpop';
 
+// The server also has "last day of a pre-order" (preorderLastDay). Not offered: no product has a closing date, so it never comes.
 const SWITCHES = [
   { key: 'releases', text: 'kpop.alertReleases', hint: null },
-  { key: 'preorderLastDay', text: 'kpop.alertPreorderLastDay', hint: null },
   { key: 'merch', text: 'kpop.alertMerch', hint: null },
   { key: 'backInStock', text: 'kpop.alertBackInStock', hint: 'kpop.alertBackInStockHint' },
 ] as const;
