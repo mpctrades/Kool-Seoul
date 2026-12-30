@@ -102,26 +102,23 @@ with the live database. Every Sunday, from the off-server copy when there is one
 
 **Not installed yet.** To set up, once:
 
-- Make a private bucket (for example `ks-app-backups`) and an access key limited to that bucket.
-- `/opt/ks-app/deploy/backup.env` (mode 600, never in git):
-
-```
-S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com
-S3_BUCKET=ks-app-backups
-S3_ACCESS_KEY=...
-S3_SECRET_KEY=...
-S3_REGION=auto
-BACKUP_PASSPHRASE=...   # openssl rand -hex 32. Keep a copy in the password manager: without it the copies cannot be read
-```
-
-- Copy `backup.sh` and `restore-test.sh` to `/opt/ks-app/deploy/`, run each one by hand, then add to root's crontab:
+1. In Cloudflare: **R2 Object Storage → Create bucket**, name `ks-app-backups`, location automatic. Leave public access
+   (r2.dev address and custom domain) off.
+2. **R2 → Manage API tokens → Create API token**: permission **Object Read & Write**, only for the bucket
+   `ks-app-backups`, no end date. Keep the page open: the Secret Access Key is shown once.
+3. Copy `backup.sh`, `s3.sh`, `restore-test.sh` and `setup-backup.sh` to `/opt/ks-app/deploy/` on the server.
+4. The person who has the keys runs `ssh -t vps /opt/ks-app/deploy/setup-backup.sh` and types them there. It makes the
+   passphrase (save it in the password manager: without it the copies cannot be opened), tests the bucket, checks that
+   it is private, and writes `backup.env` (readable by root only, never in git).
+5. Run `backup.sh`, then `restore-test.sh`, by hand. Both must end with "ok".
+6. Add to root's crontab:
 
 ```
 45 3 * * * /opt/ks-app/deploy/backup.sh >> /var/log/ks-app-backup.log 2>&1  # KS-APP DB BACKUP
 15 5 * * 0 /opt/ks-app/deploy/restore-test.sh >> /var/log/ks-app-backup.log 2>&1  # KS-APP RESTORE TEST
 ```
 
-Without `backup.env`, the daily dump works but **stays on this server only** (the log says so).
+Keep the other cron lines of this server (they belong to other shops). Without `backup.env`, the daily dump works but **stays on this server only** (the log says so).
 
 ```bash
 # Restore for real (replaces the current data; stop the server first, start it after):
